@@ -22,7 +22,7 @@ conda install -c conda-forge mujoco-python==2.3.1
 pip install tianshou
 conda install matplotlib ipykernel
 
-#### 2.3.1버전 수정 필요
+#### 2.3.1버전 수정 필요 (더 이상 필요 없음: tianshou_test.py가 tianshou 기본 Actor/Critic을 쓰도록 바뀜)
 tianshou policy base.py에서 391번째 줄에 
 
             target_q_torch = target_q_fn(buffer, terminal)
