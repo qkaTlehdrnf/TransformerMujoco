@@ -1,14 +1,19 @@
+import os
+
+import mujoco
 import numpy as np
 
 from gym import utils
 from gym.envs.mujoco import MujocoEnv
 from gym.spaces import Box
 
+DEFAULT_XML_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "assests", "scene.xml"
+)
+
 DEFAULT_CAMERA_CONFIG = {
     "distance": 4.0,
 }
-import os
-print(os.listdir())
 
 class XiaoTianEnv(MujocoEnv, utils.EzPickle):
     
@@ -23,15 +28,16 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
 
     def __init__(
         self,
-        xml_file="/home/wonjoong/SynologyDrive/opai_ros/bin/MujocoPytorch/custom_env/assets/scene.xml",
-        ctrl_cost_weight=0.5,
+        xml_file=None,
+        ctrl_cost_weight=0.2,  # Ant uses 0.5 for 8 motors; this robot has 20 (12 for wheel)
         use_contact_forces=False,
         contact_cost_weight=5e-4,
         healthy_reward=1.0,
-        terminate_when_unhealthy=True,
-        healthy_z_range=(0.2, 1.0),
+        terminate_when_unhealthy=False,
+        healthy_z_range=(-0.2, 1.0),
+        min_upright=0.5,
         contact_force_range=(-1.0, 1.0),
-        reset_noise_scale=0.1,
+        reset_noise_scale=0.05,
         exclude_current_positions_from_observation=True,
         **kwargs
     ):
@@ -44,6 +50,7 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
             healthy_reward,
             terminate_when_unhealthy,
             healthy_z_range,
+            min_upright,
             contact_force_range,
             reset_noise_scale,
             exclude_current_positions_from_observation,
@@ -56,6 +63,7 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
         self._healthy_reward = healthy_reward
         self._terminate_when_unhealthy = terminate_when_unhealthy
         self._healthy_z_range = healthy_z_range
+        self._min_upright = min_upright
 
         self._contact_force_range = contact_force_range
 
@@ -67,11 +75,17 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
             exclude_current_positions_from_observation
         )
 
-        obs_shape = 51
-        # if not exclude_current_positions_from_observation:
-        #     obs_shape += 2
-        # if use_contact_forces:
-        #     obs_shape += 84
+        if xml_file is None:
+            xml_file = DEFAULT_XML_FILE
+
+        # Derive the observation size from the model instead of hard-coding it,
+        # so it stays correct when joints are added or removed.
+        _model = mujoco.MjModel.from_xml_path(xml_file)
+        obs_shape = _model.nq + _model.nv
+        if exclude_current_positions_from_observation:
+            obs_shape -= 2
+        if use_contact_forces:
+            obs_shape += _model.nbody * 6
 
         observation_space = Box(
             low=-np.inf, high=np.inf, shape=(obs_shape,), dtype=np.float64
@@ -81,6 +95,13 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
             self, xml_file, 5, observation_space=observation_space, **kwargs
         )
 
+        # Start from the resting pose stored as <key name="home"> (see
+        # tools/make_home_keyframe.py) instead of the mid-air export pose.
+        key_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_KEY, "home")
+        if key_id >= 0:
+            self.init_qpos = self.model.key_qpos[key_id].copy()
+            self.init_qvel = np.zeros(self.model.nv)
+
     @property
     def healthy_reward(self):
         return (
@@ -89,7 +110,10 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
         )
 
     def control_cost(self, action):
-        control_cost = self._ctrl_cost_weight * np.sum(np.square(action))
+        # Normalise by the torque limit so the cost does not depend on ctrlrange
+        # (otherwise +-5 N*m motors give a cost ~25x larger than Ant's +-1).
+        scale = self.model.actuator_ctrlrange[:, 1]
+        control_cost = self._ctrl_cost_weight * np.sum(np.square(action / scale))
         return control_cost
 
     @property
@@ -110,7 +134,16 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
     def is_healthy(self):
         state = self.state_vector()
         min_z, max_z = self._healthy_z_range
-        is_healthy = np.isfinite(state).all() and min_z <= state[2] <= max_z
+        # qpos[2] (and get_body_com) is the free-joint origin, which sits far from the
+        # robot for this Onshape export. Use the torso's centre of mass (xipos) instead.
+        torso_z = self.data.body("part_1").xipos[2]
+        # z component of the torso's up axis: 1 = upright, 0 = on its side.
+        upright = self.data.body("part_1").xmat[8]
+        is_healthy = (
+            np.isfinite(state).all()
+            and min_z <= torso_z <= max_z
+            and upright >= self._min_upright
+        )
         return is_healthy
 
     @property
@@ -149,20 +182,12 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
         if self._use_contact_forces:
             contact_cost = self.contact_cost
             costs += contact_cost
-            info["reward_ctrl"] = -contact_cost
+            info["reward_contact"] = -contact_cost
 
         reward = rewards - costs
 
         if self.render_mode == "human":
             self.render()
-        # print(observation)
-        # print(observation.shape)
-        # print(reward)
-        # print(reward.shape)
-        # print(terminated)
-        # raise
-    
-    
         return observation, reward, terminated, False, info
 
     def _get_obs(self):
@@ -182,14 +207,20 @@ class XiaoTianEnv(MujocoEnv, utils.EzPickle):
         noise_low = -self._reset_noise_scale
         noise_high = self._reset_noise_scale
 
-        qpos = self.init_qpos + self.np_random.uniform(
-            low=noise_low, high=noise_high, size=self.model.nq
+        # Perturb only the joint angles and joint velocities. Adding noise to the
+        # free joint (height and quaternion) pushed the body into the floor or
+        # into the air, which made the robot jump and shake on every reset.
+        qpos = self.init_qpos.copy()
+        qvel = self.init_qvel.copy()
+        qpos[7:] += self.np_random.uniform(
+            low=noise_low, high=noise_high, size=self.model.nq - 7
         )
-        qvel = (
-            self.init_qvel
-            + self._reset_noise_scale *
-            self.np_random.standard_normal(self.model.nv)
+        qvel[6:] += self._reset_noise_scale * self.np_random.standard_normal(
+            self.model.nv - 6
         )
+        limited = self.model.jnt_limited[1:].astype(bool)
+        lo, hi = self.model.jnt_range[1:].T
+        qpos[7:][limited] = np.clip(qpos[7:][limited], lo[limited], hi[limited])
         self.set_state(qpos, qvel)
 
         observation = self._get_obs()
