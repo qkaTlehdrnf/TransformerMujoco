@@ -1,7 +1,6 @@
 <mujoco model="onshape">
   <compiler angle="radian" autolimits="true" />
   <size />
-  <default />
   <asset>
     <mesh name="part_1" file="part_1.stl" />
     <mesh name="arm5" file="arm5.stl" />
@@ -10,8 +9,13 @@
     <mesh name="arm2" file="arm2.stl" />
     <mesh name="arm1" file="arm1.stl" />
   </asset>
+  <!-- Converted URDF links are very light (some ~16 g). Without armature/damping, torque
+       control at dt=1ms becomes numerically unstable, so add small values to every joint. -->
+  <default>
+    <joint armature="0.01" damping="0.1" />
+  </default>
   <worldbody>
-    <body name="part_1" pos="0 0 0">
+    <body name="part_1" pos="0 0 -0.175">
       <freejoint />
       <inertial pos="0.0499504 -0.243547 0.490316" quat="0 0.732218 0 0.68107" mass="1.4693" diaginertia="0.00314375 0.00226565 0.00119547" />
       <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" rgba="0.231373 0.380392 0.705882 1" mesh="part_1" />
@@ -118,25 +122,28 @@
     </body>
   </worldbody>
   <actuator>
-    <motor name="joint_1" gear="1" joint="joint_1" />
-    <motor name="joint_2" gear="1" joint="joint_2" />
-    <motor name="joint_3" gear="1" joint="joint_3" />
-    <motor name="joint_4" gear="1" joint="joint_4" />
-    <motor name="joint_11" gear="1" joint="joint_11" />
-    <motor name="joint_12" gear="1" joint="joint_12" />
-    <motor name="joint_13" gear="1" joint="joint_13" />
-    <motor name="joint_14" gear="1" joint="joint_14" />
-    <motor name="joint_21" gear="1" joint="joint_21" />
-    <motor name="joint_22" gear="1" joint="joint_22" />
-    <motor name="joint_23" gear="1" joint="joint_23" />
-    <motor name="joint_24" gear="1" joint="joint_24" />
-    <motor name="joint_31" gear="1" joint="joint_31" />
-    <motor name="joint_32" gear="1" joint="joint_32" />
-    <motor name="joint_33" gear="1" joint="joint_33" />
-    <motor name="joint_34" gear="1" joint="joint_34" />
-    <motor name="joint_41" gear="1" joint="joint_41" />
-    <motor name="joint_42" gear="1" joint="joint_42" />
-    <motor name="joint_43" gear="1" joint="joint_43" />
-    <motor name="joint_44" gear="1" joint="joint_44" />
+    <motor name="joint_1" gear="1" ctrlrange="-5 5" joint="joint_1" />
+    <motor name="joint_2" gear="1" ctrlrange="-5 5" joint="joint_2" />
+    <motor name="joint_3" gear="1" ctrlrange="-5 5" joint="joint_3" />
+    <motor name="joint_4" gear="1" ctrlrange="-5 5" joint="joint_4" />
+    <motor name="joint_11" gear="1" ctrlrange="-5 5" joint="joint_11" />
+    <motor name="joint_12" gear="1" ctrlrange="-5 5" joint="joint_12" />
+    <motor name="joint_13" gear="1" ctrlrange="-5 5" joint="joint_13" />
+    <motor name="joint_14" gear="1" ctrlrange="-5 5" joint="joint_14" />
+    <motor name="joint_21" gear="1" ctrlrange="-5 5" joint="joint_21" />
+    <motor name="joint_22" gear="1" ctrlrange="-5 5" joint="joint_22" />
+    <motor name="joint_23" gear="1" ctrlrange="-5 5" joint="joint_23" />
+    <motor name="joint_24" gear="1" ctrlrange="-5 5" joint="joint_24" />
+    <motor name="joint_31" gear="1" ctrlrange="-5 5" joint="joint_31" />
+    <motor name="joint_32" gear="1" ctrlrange="-5 5" joint="joint_32" />
+    <motor name="joint_33" gear="1" ctrlrange="-5 5" joint="joint_33" />
+    <motor name="joint_34" gear="1" ctrlrange="-5 5" joint="joint_34" />
+    <motor name="joint_41" gear="1" ctrlrange="-5 5" joint="joint_41" />
+    <motor name="joint_42" gear="1" ctrlrange="-5 5" joint="joint_42" />
+    <motor name="joint_43" gear="1" ctrlrange="-5 5" joint="joint_43" />
+    <motor name="joint_44" gear="1" ctrlrange="-5 5" joint="joint_44" />
   </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 -0.342962 0.99353 0.0973657 -0.0576936 -0.0094826 -0.222428 -0.0851497 0.537817 1.04806 -0.79028 0.0416272 -0.0603221 -0.386263 -1.04927 1.02911 0.104068 3.28023e-05 -1.57153 -0.676576 1.04983 0.000137853 0.131143 -0.528297 0.409116 1.00587" />
+  </keyframe>
 </mujoco>
