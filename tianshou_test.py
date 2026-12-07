@@ -55,6 +55,8 @@ def get_args():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--logdir", default="log")
     p.add_argument("--watch", default=None, help="path of a saved policy to replay")
+    p.add_argument("--resume", default=None,
+                   help="start from the weights of a saved policy (replay buffer starts empty)")
     return p.parse_args()
 
 
@@ -140,6 +142,10 @@ def main():
     if args.curiosity:
         policy = add_curiosity(args, policy, env, device)
 
+    if args.resume:
+        policy.load_state_dict(tc.load(args.resume, map_location=device))
+        print("resumed from", args.resume)
+
     if args.watch:
         policy.load_state_dict(tc.load(args.watch, map_location=device))
         policy.eval()
@@ -174,6 +180,10 @@ def main():
         stop_fn=(None if env.spec.reward_threshold is None
                  else lambda mean_rewards: mean_rewards >= env.spec.reward_threshold),
         save_best_fn=save_best_fn, logger=logger,
+        # also keep the latest policy: with curiosity, test reward alone does not
+        # show whether the robot is still learning.
+        save_checkpoint_fn=lambda epoch, env_step, grad_step: tc.save(
+            policy.state_dict(), os.path.join(log_path, "latest.pth")),
     )
     print(result)
     print("best policy saved to", os.path.join(log_path, "policy.pth"))
