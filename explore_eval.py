@@ -23,6 +23,7 @@ def main():
     p.add_argument("--policy", required=True)
     p.add_argument("--episodes", type=int, default=5)
     p.add_argument("--gif", default=None)
+    p.add_argument("--gif-episode", type=int, default=0, help="which episode to record")
     args, rest = p.parse_known_args()
     sys.argv = [sys.argv[0]] + rest
     targs = tt.get_args()
@@ -46,7 +47,7 @@ def main():
     for ep in range(args.episodes):
         obs, _ = env.reset(seed=1000 + ep)
         u = env.unwrapped
-        start_h, heights, standing = u.torso_height, [], []
+        start_h, start_up, heights, standing = u.torso_height, u.upright, [], []
         done = False
         while not done:
             if policy is None:
@@ -57,13 +58,14 @@ def main():
             obs, _, term, trunc, info = env.step(act)
             heights.append(info["torso_height"])
             standing.append(info["standing"])
-            if renderer is not None and ep == 0 and len(heights) % 4 == 0:
+            if renderer is not None and ep == args.gif_episode and len(heights) % 4 == 0:
                 cam.lookat[:] = u.data.body("part_1").xipos  # follow the torso
                 renderer.update_scene(u.data, cam)
                 frames.append(renderer.render())
             done = term or trunc
         print(f"episode {ep}: start height {start_h:.3f} m, max {max(heights):.3f} m, "
-              f"final {heights[-1]:.3f} m, standing {100 * np.mean(standing):.0f}% of steps")
+              f"final {heights[-1]:.3f} m, upright {start_up:+.2f} -> {u.upright:+.2f}, "
+              f"standing {100 * np.mean(standing):.0f}% of steps")
 
     if args.gif and frames:
         from PIL import Image
