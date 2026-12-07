@@ -9,6 +9,8 @@ MuJoCo simulation and reinforcement learning for the XiaoTian transformer robot
 | `wheel_robot/` | Gym env `wheel_robot:XiaoTianWheel-v0` (wheel mode, 12 motors) |
 | `tianshou_test.py` | DDPG / SAC training with Tianshou |
 | `tianshou_test.ipynb`, `mujoco.ipynb` | Earlier experiments, kept as a record (they predate the fixes) |
+| `curiosity.py` | Autoencoder curiosity: novelty bonus = reconstruction error of the robot's posture |
+| `explore_eval.py` | Measures how often a trained policy stands and saves a GIF |
 | `tools/make_home_keyframe.py` | Regenerates the resting start pose after the model changes |
 
 ## Install
@@ -28,6 +30,31 @@ Run from the repository root so that `custom_env` can be imported:
 python tianshou_test.py --algo sac            # or --algo ddpg
 tensorboard --logdir log
 python tianshou_test.py --algo sac --watch log/sac/policy.pth
+```
+
+## Self-driven learning ("newborn foal")
+
+The robot learns like a foal: it moves, notices when nothing new happens, tries a
+different movement, and slowly ends up doing what we want (stand up, then walk).
+
+- `curiosity.py` trains an autoencoder online on the postures the robot reaches
+  (torso height, orientation, 20 joint angles). Reconstruction error is the
+  novelty bonus: high = unfamiliar, low = "already adapted", so repeating the same
+  thing stops paying and the policy tries something else.
+- The bonus weight decays from 1.0 to 0.1 (`--ae-decay-updates`), so a small task
+  reward takes over later.
+- Task envs (no termination on falling, half of the episodes start from a random
+  fallen pose):
+  - `XiaoTianStand-v0`: reward = righting term (0..0.3, for turning upright even
+    while lying down) + rise from resting height (9 cm) towards 20 cm × uprightness
+  - `XiaoTianWalk-v0`: the original forward-velocity reward, scaled by how well it stands
+  - `XiaoTianCurious-v0`: no task reward, curiosity only
+- The original forward velocity + survival reward is still `XiaoTian-v0`.
+
+```bash
+python tianshou_test.py --algo sac --env XiaoTianStand-v0 --curiosity --epochs 50
+MUJOCO_GL=egl python explore_eval.py --env XiaoTianStand-v0 --curiosity \
+    --policy log/XiaoTianStand-v0/sac_curious/policy.pth --gif stand.gif
 ```
 
 ## Model notes
