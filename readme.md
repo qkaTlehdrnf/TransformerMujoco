@@ -45,8 +45,8 @@ different movement, and slowly ends up doing what we want (stand up, then walk).
   reward takes over later.
 - Task envs (no termination on falling, half of the episodes start from a random
   fallen pose):
-  - `XiaoTianStand-v0`: reward = rise from resting height (9 cm) towards standing
-    height (30 cm) × uprightness
+  - `XiaoTianStand-v0`: reward = righting term (0..0.3, for turning upright even
+    while lying down) + rise from resting height (9 cm) towards 20 cm × uprightness
   - `XiaoTianWalk-v0`: the original forward-velocity reward, scaled by how well it stands
   - `XiaoTianCurious-v0`: no task reward, curiosity only
 - The original forward velocity + survival reward is still `XiaoTian-v0`.
