@@ -6,8 +6,9 @@ Differences from XiaoTianEnv:
 - Half of the episodes start from a random fallen pose (random orientation and
   joint angles, dropped onto the floor), the rest from the resting home pose.
 - The environment reward is only a small task signal (`goal`):
-    "stand": how far the torso has risen from resting height towards standing
-             height, times how upright it is (0..1 per step);
+    "stand": righting term (0..0.3, how upright the torso is, even lying down)
+             + how far the torso has risen from resting height (9 cm) towards
+             20 cm, times how upright it is (0..1 per step);
     "walk":  standing score times forward speed;
     "none":  no task reward, pure curiosity.
   The novelty (autoencoder) bonus is added by the learner, see curiosity.py.
@@ -21,7 +22,8 @@ import mujoco
 from custom_env.XiaoTian import XiaoTianEnv
 
 REST_HEIGHT = 0.093   # torso COM height in the home (resting) pose
-STAND_HEIGHT = 0.30   # torso COM height standing on the leg tips (export pose)
+STAND_HEIGHT = 0.20   # target torso COM height. The export pose (~0.30 m) has the
+                      # legs too close together to balance, so aim for a wide stance.
 
 
 class XiaoTianExploreEnv(XiaoTianEnv):
@@ -31,6 +33,7 @@ class XiaoTianExploreEnv(XiaoTianEnv):
         fallen_start_prob=0.5,
         settle_seconds=0.5,
         walk_target_speed=0.3,
+        righting_weight=0.3,
         ctrl_cost_weight=0.02,
         **kwargs
     ):
@@ -39,6 +42,7 @@ class XiaoTianExploreEnv(XiaoTianEnv):
         self._fallen_start_prob = fallen_start_prob
         self._settle_seconds = settle_seconds
         self._walk_target_speed = walk_target_speed
+        self._righting_weight = righting_weight
         super().__init__(
             ctrl_cost_weight=ctrl_cost_weight,
             terminate_when_unhealthy=False,
@@ -67,10 +71,13 @@ class XiaoTianExploreEnv(XiaoTianEnv):
         x_velocity, y_velocity = (xy_after - xy_before) / self.dt
 
         stand = self.stand_score()
+        # Righting term: rewards turning the torso upright even while lying down,
+        # so a robot on its back or side still has a direction to improve in.
+        righting = self._righting_weight * (self.upright + 1.0) / 2.0
         if self._goal == "stand":
-            goal_reward = stand
+            goal_reward = righting + stand
         elif self._goal == "walk":
-            goal_reward = stand * np.clip(x_velocity / self._walk_target_speed, -1, 1)
+            goal_reward = righting + stand * np.clip(x_velocity / self._walk_target_speed, -1, 1)
         else:
             goal_reward = 0.0
 
@@ -80,6 +87,7 @@ class XiaoTianExploreEnv(XiaoTianEnv):
         info = {
             "goal_reward": goal_reward,
             "stand_score": stand,
+            "righting_reward": righting,
             "standing": stand > 0.8,
             "torso_height": self.torso_height,
             "upright": self.upright,
