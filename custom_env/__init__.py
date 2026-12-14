@@ -27,3 +27,21 @@ register(
     max_episode_steps=1000,
     kwargs={"goal": "none"},
 )
+
+# Changing form between crawl / walk / roll to cross varied terrain
+# (see custom_env/XiaoTianMorph.py and morph_train.py).
+# Low level: random commanded mode, mostly flat ground, learns each form and the
+# transformations between them.
+register(
+    id="XiaoTianMorph-v0",
+    entry_point="custom_env.XiaoTianMorph:XiaoTianMorphEnv",
+    max_episode_steps=500,
+    kwargs={"terrains": ("flat", "rough", "tunnel"), "segments": (0, 1)},
+)
+# High level: mixed courses (flat, rough, step, tunnel) to cross with mode choices.
+register(
+    id="XiaoTianMorphCourse-v0",
+    entry_point="custom_env.XiaoTianMorph:XiaoTianMorphEnv",
+    max_episode_steps=1500,
+    kwargs={"segments": (2, 3), "mode_switch_prob": 0.0},
+)
