@@ -212,7 +212,11 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         crawl = np.clip((0.27 - top) / (0.27 - CRAWL_TOP), 0, 1) ** 2 * abs(self.upright)
         walk = np.clip((height - REST_HEIGHT) / (STAND_HEIGHT - REST_HEIGHT), 0, 1) * up
         diff = np.angle(np.exp(1j * (self.data.qpos[7:] - self._ring_q)))
-        roll = float(np.exp(-np.mean(diff ** 2) / 0.1))
+        # ring shape (lenient, so rocking and pushing off still count) times how
+        # well the ring stands on its rim: the axle is the torso's x axis and must
+        # stay level, a ring lying on its side scores 0
+        axle_z = abs(float(self.data.xmat[self._torso][6]))
+        roll = float(np.exp(-np.mean(diff ** 2) / 0.3)) * (1.0 - axle_z)
         walk *= 1.0 - roll   # a ring also lifts the torso, but it is not standing
         return np.array([crawl, walk, roll])
 
