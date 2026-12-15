@@ -137,13 +137,16 @@ def load_policy_state(policy, path, map_location="cpu", init_alpha=None):
     return bool(optim)
 
 
-def lr_warmup_fn(policy, lr, steps):
-    """train_fn that ramps every optimiser's lr from lr/100 to lr over `steps` env steps."""
+def lr_warmup_fn(policy, lr, steps, actor_freeze=0):
+    """train_fn that ramps every optimiser's lr from lr/100 to lr over `steps` env steps.
+    With actor_freeze, the actor and temperature stay fixed for that many env steps
+    while the critics fit the new replay buffer; the ramp starts after it."""
     def fn(epoch, env_step):
-        scale = min(1.0, 0.01 + env_step / steps)
-        for o in _optimizers(policy).values():
+        scale = min(1.0, 0.01 + max(0, env_step - actor_freeze) / max(steps, 1))
+        for k, o in _optimizers(policy).items():
+            frozen = env_step < actor_freeze and k in ("actor_optim", "_alpha_optim")
             for g in o.param_groups:
-                g["lr"] = lr * scale
+                g["lr"] = 0.0 if frozen else lr * (1.0 if env_step < actor_freeze else scale)
     return fn
 
 
@@ -182,8 +185,8 @@ def train_low(args):
     kw = {}
     if args.resume:
         has_optim = load_policy_state(policy, args.resume, init_alpha=args.init_alpha)
-        if not has_optim and args.lr_warmup:
-            kw["train_fn"] = lr_warmup_fn(policy, args.lr, args.lr_warmup)
+        if not has_optim and (args.lr_warmup or args.actor_freeze):
+            kw["train_fn"] = lr_warmup_fn(policy, args.lr, args.lr_warmup, args.actor_freeze)
     train_envs = ts.env.DummyVectorEnv([make for _ in range(args.train_envs)])
     test_envs = ts.env.DummyVectorEnv([make for _ in range(args.test_envs)])
     train_envs.seed(args.seed)
@@ -376,6 +379,8 @@ def get_args():
                    help="SAC temperature for --resume from a checkpoint saved without one")
     p.add_argument("--lr-warmup", type=int, default=0,
                    help="env steps of lr warm-up when --resume has no optimiser states")
+    p.add_argument("--actor-freeze", type=int, default=0,
+                   help="with --resume from such a checkpoint: env steps to train only the critics")
     p.add_argument("--episodes", type=int, default=3)
     p.add_argument("--gif", default=None)
     p.add_argument("--seed", type=int, default=0)
