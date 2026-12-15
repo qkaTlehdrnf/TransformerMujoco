@@ -50,7 +50,8 @@ Form scores, each in [0, 1]:
 
 * `crawl` = (robot's highest point: 1 under 12 cm, 0 at 27 cm)² × |upright|
 * `walk` = torso rise from 9 cm to 20 cm × upright × (1 − roll)
-* `roll` = exp(−mean joint error to the ring² / 0.1)
+* `roll` = exp(−mean joint error to the ring² / 0.3) × (1 − |axle tilt|): the ring
+  must stand on its rim, lying on its side scores 0 (side-to-side balance)
 
 **Low level** (per 20 ms step, commanded form `z`):
 

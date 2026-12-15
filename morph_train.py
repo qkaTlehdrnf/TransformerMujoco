@@ -129,7 +129,8 @@ def train_low(args):
     buffer = ts.data.VectorReplayBuffer(args.buffer_size, len(train_envs))
     train_c = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
     test_c = ts.data.Collector(policy, test_envs)
-    train_c.collect(n_step=args.start_timesteps, random=True)
+    # a resumed policy fills the (empty) buffer with its own actions
+    train_c.collect(n_step=args.start_timesteps, random=not args.resume)
     log_path = os.path.join(args.logdir, "morph", "low" + (f"_{args.mode}" if args.mode else ""))
     return _run(policy, train_c, test_c, log_path, args, update_per_step=1.0)
 
