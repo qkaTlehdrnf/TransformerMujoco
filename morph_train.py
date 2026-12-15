@@ -19,7 +19,8 @@ crawl fits under a tunnel, and so on.
 
 Examples (run from the repository root):
     python morph_train.py low  --epochs 200                 # stage 1
-    python morph_train.py low  --mode roll --epochs 50      # one form only
+    python morph_train.py low  --mode roll --epochs 50      # one form only (specialist)
+    python morph_train.py high --low crawl=c.pth,walk=w.pth,roll=r.pth   # specialists
     python morph_train.py check-low --low log/morph/low/policy.pth --gif forms.gif
     python morph_train.py high --low log/morph/low/policy.pth
     python morph_train.py eval --low log/morph/low/policy.pth \
@@ -83,9 +84,10 @@ class MorphHighLevelEnv(gym.Env):
         reward = -w["switch"] * switched
         terminated = truncated = False
         for _ in range(self.k):
+            low = self.low[u.mode] if isinstance(self.low, dict) else self.low
             with tc.no_grad():
-                act = self.low(Batch(obs=self._obs[None], info={})).act
-            act = self.low.map_action(ts.data.to_numpy(act))[0]
+                act = low(Batch(obs=self._obs[None], info={})).act
+            act = low.map_action(ts.data.to_numpy(act))[0]
             self._obs, _, terminated, truncated, info = self.env.step(act)
             reward += (w["progress"] * info["progress"] * u.dt
                        - w["energy"] * info["power"] * u.dt
@@ -99,6 +101,16 @@ class MorphHighLevelEnv(gym.Env):
 
 
 def load_low_policy(path, device="cpu", hidden=(256, 256)):
+    """One policy for every form (`path.pth`), or one specialist per form:
+    `crawl=a.pth,walk=b.pth,roll=c.pth` -> {mode index: policy}."""
+    if "=" in path:
+        out = {}
+        for item in path.split(","):
+            mode, p = item.split("=", 1)
+            out[MODES.index(mode)] = load_low_policy(p, device, hidden)
+        missing = set(range(len(MODES))) - set(out)
+        assert not missing, f"no low-level policy for {[MODES[i] for i in missing]}"
+        return out
     env = gym.make("custom_env:XiaoTianMorph-v0")
     pol = make_policy(Namespace(algo="sac", hidden=list(hidden), lr=1e-3), env, device)
     pol.load_state_dict(tc.load(path, map_location=device))
@@ -233,7 +245,9 @@ def check_low(args):
     env = gym.make("custom_env:XiaoTianMorph-v0", terrains=("flat",), segments=(0, 0),
                    mode_switch_prob=0.0)
     u = env.unwrapped
-    act = lambda o: low.map_action(ts.data.to_numpy(low(Batch(obs=o[None], info={})).act))[0]
+    def act(o):
+        pol = low[u.mode] if isinstance(low, dict) else low
+        return pol.map_action(ts.data.to_numpy(pol(Batch(obs=o[None], info={})).act))[0]
     for mode in MODES:
         speed, form, power = [], [], []
         for ep in range(args.episodes):
@@ -291,7 +305,8 @@ def get_args():
     p = argparse.ArgumentParser()
     p.add_argument("stage", choices=["low", "high", "eval", "check-low"])
     p.add_argument("--mode", choices=MODES, default=None, help="low: train one form only")
-    p.add_argument("--low", help="low-level policy (.pth)")
+    p.add_argument("--low", help="low-level policy (.pth), or one per form: "
+                                 "crawl=a.pth,walk=b.pth,roll=c.pth")
     p.add_argument("--high", help="high-level policy (.pth), eval only")
     p.add_argument("--fixed-mode", choices=MODES, help="eval: always use this form")
     p.add_argument("--decision-steps", type=int, default=25)
