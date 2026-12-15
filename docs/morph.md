@@ -16,8 +16,8 @@ exported in wheel mode. `tools/make_morph_model.py` fits the 20-motor model to i
 (0.5 mm per link), and finds by optimisation the flattest posture (crawl) and a
 four-legged stance with the COM 20 cm up and over the feet (walk). To reach the ring
 the 20-motor model needs wider joint ranges than the walking model has, mainly
-`joint_x3` (arm4 → arm3) turning both ways. **These ranges are a guess: check
-them against the real servos.** The generated model is
+`joint_x3` (arm4 → arm3) turning both ways. The owner confirmed (2026-12-15)
+that the real servos reach these angles. The generated model is
 `custom_env/assets/mjmodel_morph.xml`; the original `mjmodel.xml` is unchanged.
 
 Moving between forms was checked with plain joint-space interpolation over one
