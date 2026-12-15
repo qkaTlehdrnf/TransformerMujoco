@@ -152,6 +152,8 @@ def train_high(args):
     make = lambda: MorphHighLevelEnv(low, decision_steps=args.decision_steps)
     env = make()
     policy = make_high_policy(env, args)
+    if args.resume:
+        policy.load_state_dict(tc.load(args.resume))
     policy.set_eps(0.2)
     train_envs = ts.env.DummyVectorEnv([make for _ in range(args.train_envs)])
     test_envs = ts.env.DummyVectorEnv([make for _ in range(args.test_envs)])
