@@ -130,3 +130,18 @@ Training (`morph_train.py`):
   beat simply holding the commanded form. The first attempt, with absolute joint
   targets, never found the ring at all. More training (≥ 1 M steps) and the ideas
   in section 5 are the next step.
+
+## 7. Long runs (2026-12-15)
+
+* Run 1 (lr 1e-3) diverged: the critics' Q grew to ~1000 against a real maximum
+  of ~150. Fixed by scaling and clipping the observed body velocities and
+  lr 3e-4.
+* **Roll specialist** (`--mode roll`): at ~690k steps it rolls as a ring standing
+  on its rim, crosses the bumpy segment and finishes the 3 m course at
+  ~0.44 m/s using ~35 W (test reward ~280 vs ~140 for just holding the ring).
+* One policy for all forms, ~900k steps: holds each form well but barely moves
+  in crawl or walk (rolls at ~0.06 m/s). So the low level is now trained as one
+  specialist per form (`--mode crawl`, `--mode walk`, `--mode roll`); every
+  specialist still starts from random forms, so it learns to transform into its
+  own form. The high level and `eval` take them as
+  `--low crawl=c.pth,walk=w.pth,roll=r.pth`.
