@@ -137,6 +137,39 @@ def load_policy_state(policy, path, map_location="cpu", init_alpha=None):
     return bool(optim)
 
 
+def save_buffer(buf, path):
+    """Saves a VectorReplayBuffer's arrays (one .npy per key, info dropped) and its
+    pointers to the directory `path`, replacing it atomically."""
+    import json, shutil
+    tmp = path + ".tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    for k, v in buf._meta.items():
+        if isinstance(v, np.ndarray):
+            np.save(os.path.join(tmp, k + ".npy"), v)
+    state = {"last_index": buf.last_index.tolist(), "lengths": buf._lengths.tolist(),
+             "subs": [[int(b._index), int(b._size), int(b.last_index[0])] for b in buf.buffers]}
+    with open(os.path.join(tmp, "state.json"), "w") as f:
+        json.dump(state, f)
+    shutil.rmtree(path, ignore_errors=True)
+    os.replace(tmp, path)
+
+
+def load_buffer(buf, path):
+    import json
+    with open(os.path.join(path, "state.json")) as f:
+        state = json.load(f)
+    assert len(state["subs"]) == buf.buffer_num, "saved buffer has another number of envs"
+    arrays = {f[:-4]: np.load(os.path.join(path, f)) for f in os.listdir(path) if f.endswith(".npy")}
+    assert len(arrays["obs"]) == buf.maxsize, "saved buffer has another size"
+    buf.set_batch(Batch(**arrays))
+    buf.last_index = np.array(state["last_index"])
+    buf._lengths = np.array(state["lengths"])
+    for b, (index, size, last) in zip(buf.buffers, state["subs"]):
+        b._index, b._size, b.last_index = index, size, np.array([last])
+    return len(buf)
+
+
 def lr_warmup_fn(policy, lr, steps, actor_freeze=0):
     """train_fn that ramps every optimiser's lr from lr/100 to lr over `steps` env steps.
     With actor_freeze, the actor and temperature stay fixed for that many env steps
@@ -194,9 +227,16 @@ def train_low(args):
     buffer = ts.data.VectorReplayBuffer(args.buffer_size, len(train_envs))
     train_c = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
     test_c = ts.data.Collector(policy, test_envs)
-    # a resumed policy fills the (empty) buffer with its own actions
-    train_c.collect(n_step=args.start_timesteps, random=not args.resume)
     log_path = os.path.join(args.logdir, "morph", "low" + (f"_{args.mode}" if args.mode else ""))
+    buf_path = os.path.join(log_path, "buffer")
+    if args.resume and args.save_buffer_every and os.path.exists(os.path.join(buf_path, "state.json")):
+        # an empty replay buffer after a resume made the critics diverge; reuse the old one
+        print("loaded", load_buffer(buffer, buf_path), "transitions from", buf_path)
+    else:
+        # a resumed policy fills the (empty) buffer with its own actions
+        train_c.collect(n_step=args.start_timesteps, random=not args.resume)
+    if args.save_buffer_every:
+        kw["buffer_path"] = buf_path
     return _run(policy, train_c, test_c, log_path, args, update_per_step=1.0, **kw)
 
 
@@ -222,8 +262,13 @@ def train_high(args):
                 test_fn=lambda epoch, step: policy.set_eps(0.0))
 
 
-def _run(policy, train_c, test_c, log_path, args, update_per_step, **kw):
+def _run(policy, train_c, test_c, log_path, args, update_per_step, buffer_path=None, **kw):
     os.makedirs(log_path, exist_ok=True)
+
+    def checkpoint(epoch, env_step, grad_step):
+        tc.save(policy_state(policy), os.path.join(log_path, "latest.pth"))
+        if buffer_path and epoch % args.save_buffer_every == 0:
+            save_buffer(train_c.buffer, buffer_path)
     logger = TensorboardLogger(SummaryWriter(log_path))
     save = lambda pol: tc.save(policy_state(pol), os.path.join(log_path, "policy.pth"))
     result = ts.trainer.offpolicy_trainer(
@@ -231,8 +276,7 @@ def _run(policy, train_c, test_c, log_path, args, update_per_step, **kw):
         step_per_collect=args.train_envs, update_per_step=update_per_step,
         episode_per_test=args.test_envs, batch_size=args.batch_size,
         save_best_fn=save, logger=logger,
-        save_checkpoint_fn=lambda epoch, env_step, grad_step: tc.save(
-            policy_state(policy), os.path.join(log_path, "latest.pth")),
+        save_checkpoint_fn=checkpoint,
         **kw)
     print(result)
     print("saved to", log_path)
@@ -379,6 +423,9 @@ def get_args():
                    help="SAC temperature for --resume from a checkpoint saved without one")
     p.add_argument("--lr-warmup", type=int, default=0,
                    help="env steps of lr warm-up when --resume has no optimiser states")
+    p.add_argument("--save-buffer-every", type=int, default=0,
+                   help="low level: save the replay buffer to <logdir>/.../buffer every N epochs "
+                        "and reload it on --resume")
     p.add_argument("--actor-freeze", type=int, default=0,
                    help="with --resume from such a checkpoint: env steps to train only the critics")
     p.add_argument("--episodes", type=int, default=3)
