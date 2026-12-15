@@ -6,8 +6,7 @@ Why: wheel_robot/ is the same CAD exported in wheel mode (two legs on each side
 close into a ring around the body). Fitting the 20-motor model to that shape
 reaches it to ~2 mm, but only if the arm4->arm3 joints (joint_x3) may turn the
 other way than the walking model allows, and a few other joints go slightly past
-their limits. The widened ranges are a guess about the real servos: check them
-against the hardware.
+their limits. The owner confirmed that the real servos reach these angles.
 
 Run from the repository root:  python tools/make_morph_model.py
 """
