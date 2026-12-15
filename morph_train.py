@@ -101,19 +101,28 @@ class MorphHighLevelEnv(gym.Env):
 
 
 # ---------------------------------------------------------------- checkpoints
-# SAC's entropy temperature (log_alpha) is not part of the module state_dict.
-# Without it a resumed run restarts at alpha=1, which wipes out a trained
-# policy within an epoch, so it is stored next to the weights.
+# Neither SAC's entropy temperature (log_alpha) nor the Adam optimiser states are
+# part of the module state_dict. Resuming without them restarts at alpha=1 with
+# fresh Adam moments, and both wiped out trained specialists within one or two
+# epochs (critic loss 3 -> 8000). They are stored next to the weights; for
+# older checkpoints, --init-alpha and --lr-warmup soften the restart.
+def _optimizers(policy):
+    return {k: v for k, v in vars(policy).items() if isinstance(v, tc.optim.Optimizer)}
+
+
 def policy_state(policy):
     state = policy.state_dict()
     if getattr(policy, "_is_auto_alpha", False):
         state["_log_alpha"] = policy._log_alpha.detach().clone()
+    state["_optim"] = {k: o.state_dict() for k, o in _optimizers(policy).items()}
     return state
 
 
 def load_policy_state(policy, path, map_location="cpu", init_alpha=None):
+    """Returns True when the checkpoint carried optimiser states."""
     state = tc.load(path, map_location=map_location)
     log_alpha = state.pop("_log_alpha", None)
+    optim = state.pop("_optim", None)
     policy.load_state_dict(state)
     if log_alpha is None and init_alpha is not None:
         log_alpha = tc.tensor([float(np.log(init_alpha))])
@@ -121,7 +130,21 @@ def load_policy_state(policy, path, map_location="cpu", init_alpha=None):
         with tc.no_grad():
             policy._log_alpha.copy_(log_alpha.reshape(policy._log_alpha.shape))
         policy._alpha = policy._log_alpha.detach().exp()
-    return policy
+    if optim:
+        for k, o in _optimizers(policy).items():
+            if k in optim:
+                o.load_state_dict(optim[k])
+    return bool(optim)
+
+
+def lr_warmup_fn(policy, lr, steps):
+    """train_fn that ramps every optimiser's lr from lr/100 to lr over `steps` env steps."""
+    def fn(epoch, env_step):
+        scale = min(1.0, 0.01 + env_step / steps)
+        for o in _optimizers(policy).values():
+            for g in o.param_groups:
+                g["lr"] = lr * scale
+    return fn
 
 
 def load_low_policy(path, device="cpu", hidden=(256, 256)):
@@ -156,8 +179,11 @@ def train_low(args):
     make = lambda: gym.make("custom_env:XiaoTianMorph-v0", **kwargs)
     env = make()
     policy = make_policy(args, env, "cpu")
+    kw = {}
     if args.resume:
-        load_policy_state(policy, args.resume, init_alpha=args.init_alpha)
+        has_optim = load_policy_state(policy, args.resume, init_alpha=args.init_alpha)
+        if not has_optim and args.lr_warmup:
+            kw["train_fn"] = lr_warmup_fn(policy, args.lr, args.lr_warmup)
     train_envs = ts.env.DummyVectorEnv([make for _ in range(args.train_envs)])
     test_envs = ts.env.DummyVectorEnv([make for _ in range(args.test_envs)])
     train_envs.seed(args.seed)
@@ -168,7 +194,7 @@ def train_low(args):
     # a resumed policy fills the (empty) buffer with its own actions
     train_c.collect(n_step=args.start_timesteps, random=not args.resume)
     log_path = os.path.join(args.logdir, "morph", "low" + (f"_{args.mode}" if args.mode else ""))
-    return _run(policy, train_c, test_c, log_path, args, update_per_step=1.0)
+    return _run(policy, train_c, test_c, log_path, args, update_per_step=1.0, **kw)
 
 
 def train_high(args):
@@ -177,7 +203,7 @@ def train_high(args):
     env = make()
     policy = make_high_policy(env, args)
     if args.resume:
-        policy.load_state_dict(tc.load(args.resume))
+        load_policy_state(policy, args.resume)
     policy.set_eps(0.2)
     train_envs = ts.env.DummyVectorEnv([make for _ in range(args.train_envs)])
     test_envs = ts.env.DummyVectorEnv([make for _ in range(args.test_envs)])
@@ -232,7 +258,7 @@ def evaluate(args):
     env = MorphHighLevelEnv(low, decision_steps=args.decision_steps, record=record)
     if args.high:
         high = make_high_policy(env, args)
-        high.load_state_dict(tc.load(args.high))
+        load_policy_state(high, args.high)
         high.eval()
         choose = lambda o: int(high(Batch(obs=o[None], info={})).act[0])
     elif args.fixed_mode:
@@ -348,6 +374,8 @@ def get_args():
     p.add_argument("--resume", default=None)
     p.add_argument("--init-alpha", type=float, default=None,
                    help="SAC temperature for --resume from a checkpoint saved without one")
+    p.add_argument("--lr-warmup", type=int, default=0,
+                   help="env steps of lr warm-up when --resume has no optimiser states")
     p.add_argument("--episodes", type=int, default=3)
     p.add_argument("--gif", default=None)
     p.add_argument("--seed", type=int, default=0)
