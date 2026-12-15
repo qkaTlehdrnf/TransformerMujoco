@@ -193,7 +193,7 @@ def evaluate(args):
 
     def record(u):
         nonlocal renderer, cam
-        if not args.gif or len(frames) > 600:
+        if not args.gif or len(frames) > 900:
             return
         if renderer is None:
             renderer = mujoco.Renderer(u.model, 360, 480)
