@@ -90,16 +90,21 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         energy_weight=0.002,       # per watt; a 1 s transformation uses ~20 W, random flailing ~350 W
         smooth_weight=0.02,
         goal_bonus=20.0,
+        tunnel_height=(0.13, 0.17),  # m, ceiling height range
+        step_height=(0.03, 0.07),    # m
         **kwargs
     ):
         utils.EzPickle.__init__(self, terrains, segments, course_length, mode,
                                 mode_switch_prob, start_forms, residual, action_scale,
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
-                                smooth_weight, goal_bonus, **kwargs)
+                                smooth_weight, goal_bonus, tunnel_height, step_height,
+                                **kwargs)
         self._terrains = tuple(terrains)
         self._segments = segments
         self._course_length = course_length
+        self._tunnel_height = tunnel_height
+        self._step_height = step_height
         self._fixed_mode = mode
         self._mode_switch_prob = mode_switch_prob
         self._start_forms = start_forms
@@ -224,7 +229,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
     def _build_course(self):
         m, rng = self.model, self.np_random
         for g in self._obs_ids + self._ceil_ids:
-            m.geom_pos[g] = (0, 0, -5)
+            m.body_pos[m.geom_bodyid[g]] = (0, 0, -5)
         types = ["flat"]
         n = rng.integers(self._segments[0], self._segments[1] + 1)
         hard = [t for t in self._terrains if t != "flat"]
@@ -243,21 +248,27 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                     self._place(next(obs), (x + rng.uniform(0, seg_len), rng.uniform(-0.4, 0.4), h / 2),
                                 (sx, sy, h / 2))
             elif t == "step":
-                h = rng.uniform(0.03, 0.07)
+                h = rng.uniform(*self._step_height)
                 self._place(next(obs), (x + seg_len * 0.6, 0, h / 2), (seg_len * 0.4, 1.5, h / 2))
             elif t == "tunnel":
-                h = rng.uniform(0.13, 0.17)   # flat form is 7.7 cm, ring 28 cm
+                h = rng.uniform(*self._tunnel_height)   # flat form is 7.7 cm, ring 28 cm
                 self._place(next(ceil), (x + seg_len / 2, 0, h + 0.01), (seg_len / 2, 1.5, 0.01))
             self.course.append((t, x, x + seg_len))
             x += seg_len
         self.goal = np.array([self._course_length, 0.0])
 
     def _place(self, g, pos, half):
+        """Move and resize a terrain box. The box's body is moved (not the geom),
+        and its bounding volume is updated, otherwise MuJoCo's midphase keeps
+        culling collisions against the compile-time size."""
         m = self.model
-        m.geom_pos[g] = pos
+        b = m.geom_bodyid[g]
+        m.body_pos[b] = pos
+        m.geom_pos[g] = 0
         m.geom_size[g] = half
         m.geom_rbound[g] = np.linalg.norm(half)
         m.geom_aabb[g] = (0, 0, 0, *half)
+        m.bvh_aabb[m.body_bvhadr[b]] = (0, 0, 0, *half)
 
     def terrain_at(self, x):
         for t, a, b in self.course:
