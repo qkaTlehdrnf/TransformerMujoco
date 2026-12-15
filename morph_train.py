@@ -100,6 +100,30 @@ class MorphHighLevelEnv(gym.Env):
         return self._hl_obs(self._obs), reward, terminated, truncated, info
 
 
+# ---------------------------------------------------------------- checkpoints
+# SAC's entropy temperature (log_alpha) is not part of the module state_dict.
+# Without it a resumed run restarts at alpha=1, which wipes out a trained
+# policy within an epoch, so it is stored next to the weights.
+def policy_state(policy):
+    state = policy.state_dict()
+    if getattr(policy, "_is_auto_alpha", False):
+        state["_log_alpha"] = policy._log_alpha.detach().clone()
+    return state
+
+
+def load_policy_state(policy, path, map_location="cpu", init_alpha=None):
+    state = tc.load(path, map_location=map_location)
+    log_alpha = state.pop("_log_alpha", None)
+    policy.load_state_dict(state)
+    if log_alpha is None and init_alpha is not None:
+        log_alpha = tc.tensor([float(np.log(init_alpha))])
+    if log_alpha is not None and getattr(policy, "_is_auto_alpha", False):
+        with tc.no_grad():
+            policy._log_alpha.copy_(log_alpha.reshape(policy._log_alpha.shape))
+        policy._alpha = policy._log_alpha.detach().exp()
+    return policy
+
+
 def load_low_policy(path, device="cpu", hidden=(256, 256)):
     """One policy for every form (`path.pth`), or one specialist per form:
     `crawl=a.pth,walk=b.pth,roll=c.pth` -> {mode index: policy}."""
@@ -113,7 +137,7 @@ def load_low_policy(path, device="cpu", hidden=(256, 256)):
         return out
     env = gym.make("custom_env:XiaoTianMorph-v0")
     pol = make_policy(Namespace(algo="sac", hidden=list(hidden), lr=1e-3), env, device)
-    pol.load_state_dict(tc.load(path, map_location=device))
+    load_policy_state(pol, path, map_location=device)
     pol.eval()
     return pol
 
@@ -133,7 +157,7 @@ def train_low(args):
     env = make()
     policy = make_policy(args, env, "cpu")
     if args.resume:
-        policy.load_state_dict(tc.load(args.resume))
+        load_policy_state(policy, args.resume, init_alpha=args.init_alpha)
     train_envs = ts.env.DummyVectorEnv([make for _ in range(args.train_envs)])
     test_envs = ts.env.DummyVectorEnv([make for _ in range(args.test_envs)])
     train_envs.seed(args.seed)
@@ -172,14 +196,14 @@ def train_high(args):
 def _run(policy, train_c, test_c, log_path, args, update_per_step, **kw):
     os.makedirs(log_path, exist_ok=True)
     logger = TensorboardLogger(SummaryWriter(log_path))
-    save = lambda pol: tc.save(pol.state_dict(), os.path.join(log_path, "policy.pth"))
+    save = lambda pol: tc.save(policy_state(pol), os.path.join(log_path, "policy.pth"))
     result = ts.trainer.offpolicy_trainer(
         policy, train_c, test_c, max_epoch=args.epochs, step_per_epoch=args.step_per_epoch,
         step_per_collect=args.train_envs, update_per_step=update_per_step,
         episode_per_test=args.test_envs, batch_size=args.batch_size,
         save_best_fn=save, logger=logger,
         save_checkpoint_fn=lambda epoch, env_step, grad_step: tc.save(
-            policy.state_dict(), os.path.join(log_path, "latest.pth")),
+            policy_state(policy), os.path.join(log_path, "latest.pth")),
         **kw)
     print(result)
     print("saved to", log_path)
@@ -322,6 +346,8 @@ def get_args():
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--start-timesteps", type=int, default=10_000)
     p.add_argument("--resume", default=None)
+    p.add_argument("--init-alpha", type=float, default=None,
+                   help="SAC temperature for --resume from a checkpoint saved without one")
     p.add_argument("--episodes", type=int, default=3)
     p.add_argument("--gif", default=None)
     p.add_argument("--seed", type=int, default=0)
