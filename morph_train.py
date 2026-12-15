@@ -301,7 +301,7 @@ def get_args():
     p.add_argument("--test-envs", type=int, default=4)
     p.add_argument("--buffer-size", type=int, default=1_000_000)
     p.add_argument("--hidden", type=int, nargs="*", default=[256, 256])
-    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--lr", type=float, default=3e-4)  # 1e-3 made the critics diverge
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--start-timesteps", type=int, default=10_000)
     p.add_argument("--resume", default=None)

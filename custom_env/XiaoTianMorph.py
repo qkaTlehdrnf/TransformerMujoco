@@ -331,8 +331,10 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         d = self.data
         r = d.xmat[self._torso].reshape(3, 3)
         gravity = r.T @ np.array([0, 0, -1.0])
-        lin = r.T @ d.qvel[:3]
-        ang = d.qvel[3:6]
+        # velocities scaled and clipped: a spinning ring or flailing legs otherwise
+        # feed values of 10-50 into the networks, and the critics diverged
+        lin = np.clip(r.T @ d.qvel[:3], -3, 3)
+        ang = np.clip(d.qvel[3:6] / 5.0, -3, 3)
         q = 2 * (d.qpos[7:] - self._jlo) / (self._jhi - self._jlo) - 1
         qd = np.clip(d.qvel[6:] / 10.0, -3, 3)
         to_goal = self.goal - self.torso_pos[:2]
