@@ -137,11 +137,20 @@ Training (`morph_train.py`):
   of ~150. Fixed by scaling and clipping the observed body velocities and
   lr 3e-4.
 * **Roll specialist** (`--mode roll`): at ~690k steps it rolls as a ring standing
-  on its rim, crosses the bumpy segment and finishes the 3 m course at
-  ~0.44 m/s using ~35 W (test reward ~280 vs ~140 for just holding the ring).
+  on its rim and finishes the 3 m course at ~0.44 m/s using ~35 W (test reward
+  ~280 vs ~140 for just holding the ring). Obstacles did not collide yet (see
+  below), so this is flat-ground rolling.
 * One policy for all forms, ~900k steps: holds each form well but barely moves
   in crawl or walk (rolls at ~0.06 m/s). So the low level is now trained as one
   specialist per form (`--mode crawl`, `--mode walk`, `--mode roll`); every
   specialist still starts from random forms, so it learns to transform into its
   own form. The high level and `eval` take them as
   `--low crawl=c.pth,walk=w.pth,roll=r.pth`.
+* **Bug, fixed 2026-12-15 11:45 UTC**: the terrain boxes were geoms of the world
+  body moved at runtime. MuJoCo culls collisions with each body's bounding volume
+  tree, built at compile time, so steps, bumps and tunnels never touched the
+  robot and every result on obstacles before this was invalid. Each box now has
+  its own body whose bounding volume is updated on reset. With collisions
+  working (specialists trained on flat ground): a 13 cm tunnel lets only the
+  crawl form through, a 5 cm step stops crawl and roll, walk climbed it 1 time in
+  3. The specialists were resumed on the real obstacles.
