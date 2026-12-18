@@ -90,6 +90,8 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         energy_weight=0.002,       # per watt; a 1 s transformation uses ~20 W, random flailing ~350 W
         smooth_weight=0.02,
         goal_bonus=20.0,
+        progress_clip=0.5,          # m/s; progress above this earns nothing more
+        energy_ref_speed=None,      # m/s; if set, energy is charged per metre (scaled by ref/speed)
         tunnel_height=(0.13, 0.17),  # m, ceiling height range
         step_height=(0.03, 0.07),    # m
         **kwargs
@@ -98,8 +100,10 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                                 mode_switch_prob, start_forms, residual, action_scale,
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
-                                smooth_weight, goal_bonus, tunnel_height, step_height,
-                                **kwargs)
+                                smooth_weight, goal_bonus, progress_clip, energy_ref_speed,
+                                tunnel_height, step_height, **kwargs)
+        self._progress_clip = progress_clip
+        self._energy_ref_speed = energy_ref_speed
         self._terrains = tuple(terrains)
         self._segments = segments
         self._course_length = course_length
@@ -322,9 +326,12 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         forms = self.form_scores()
         in_form = forms[self.mode]
         w = self._w
-        r_progress = w["progress"] * np.clip(progress, -0.5, 0.5) * in_form
+        c = self._progress_clip
+        r_progress = w["progress"] * np.clip(progress, -c, c) * in_form
         r_form = w["form"] * in_form
         r_energy = -w["energy"] * self._power
+        if self._energy_ref_speed:   # cost per metre: cheaper per step when moving faster
+            r_energy *= np.clip(self._energy_ref_speed / max(progress, 1e-6), 0.25, 2.0)
         r_smooth = -w["smooth"] * np.mean((action - self._prev_action) ** 2)
         reached = dist < 0.15
         reward = r_progress + r_form + r_energy + r_smooth + (w["goal"] if reached else 0.0)
