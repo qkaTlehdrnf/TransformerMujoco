@@ -93,6 +93,8 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         progress_clip=0.5,          # m/s; progress above this earns nothing more
         energy_ref_speed=None,      # m/s; if set, energy is charged per metre (scaled by ref/speed)
         roll_pose=None,             # .npy with a full qpos replacing the ring as the roll form
+        crawl_pose=None,            # .npy with 20 joint angles replacing the flat crawl posture
+        progress_gate=1.0,          # 1: progress only pays while in the commanded form; 0: always
         tunnel_height=(0.13, 0.17),  # m, ceiling height range
         step_height=(0.03, 0.07),    # m
         **kwargs
@@ -102,7 +104,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
                                 smooth_weight, goal_bonus, progress_clip, energy_ref_speed,
-                                roll_pose, tunnel_height, step_height, **kwargs)
+                                roll_pose, crawl_pose, progress_gate, tunnel_height, step_height, **kwargs)
         self._progress_clip = progress_clip
         self._energy_ref_speed = energy_ref_speed
         self._terrains = tuple(terrains)
@@ -144,6 +146,10 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
             mujoco.mj_kinematics(m, self.data)
             # the pose is saved standing up with its axle along world y
             self._axle = self.data.xmat[self._torso].reshape(3, 3).T @ np.array([0.0, 1.0, 0.0])
+        self._progress_gate = progress_gate
+        if crawl_pose:   # e.g. the low scuttle posture found by the open-loop gait search
+            self._key["flat"] = self._key["flat"].copy()
+            self._key["flat"][7:] = np.clip(np.load(crawl_pose)[:20], self._jlo, self._jhi)
         self._ring_q = self._key["ring"][7:]
         self._form_q = np.array([self._key[FORM_KEYS[f]][7:] for f in MODES])
         self._posture = self._key["home"][7:].copy()
@@ -336,7 +342,8 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         in_form = forms[self.mode]
         w = self._w
         c = self._progress_clip
-        r_progress = w["progress"] * np.clip(progress, -c, c) * in_form
+        gate = 1.0 - self._progress_gate * (1.0 - in_form)
+        r_progress = w["progress"] * np.clip(progress, -c, c) * gate
         r_form = w["form"] * in_form
         r_energy = -w["energy"] * self._power
         if self._energy_ref_speed:   # cost per metre: cheaper per step when moving faster
