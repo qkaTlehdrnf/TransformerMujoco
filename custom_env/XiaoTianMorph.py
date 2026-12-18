@@ -92,6 +92,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         goal_bonus=20.0,
         progress_clip=0.5,          # m/s; progress above this earns nothing more
         energy_ref_speed=None,      # m/s; if set, energy is charged per metre (scaled by ref/speed)
+        roll_pose=None,             # .npy with a full qpos replacing the ring as the roll form
         tunnel_height=(0.13, 0.17),  # m, ceiling height range
         step_height=(0.03, 0.07),    # m
         **kwargs
@@ -101,7 +102,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
                                 smooth_weight, goal_bonus, progress_clip, energy_ref_speed,
-                                tunnel_height, step_height, **kwargs)
+                                roll_pose, tunnel_height, step_height, **kwargs)
         self._progress_clip = progress_clip
         self._energy_ref_speed = energy_ref_speed
         self._terrains = tuple(terrains)
@@ -135,6 +136,14 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         self._act_dof = np.array([m.jnt_dofadr[m.actuator_trnid[i, 0]] - 6 for i in range(m.nu)])
         self._key = {k: m.key_qpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_KEY, k)].copy()
                      for k in FORM_KEYS.values()}
+        self._torso = m.body("part_1").id
+        self._axle = np.array([1.0, 0.0, 0.0])   # rolling axis in the torso frame
+        if roll_pose:   # e.g. the 4-spoke wheel: legs straight out in one plane
+            self._key["ring"] = np.load(roll_pose)
+            self.data.qpos[:] = self._key["ring"]
+            mujoco.mj_kinematics(m, self.data)
+            # the pose is saved standing up with its axle along world y
+            self._axle = self.data.xmat[self._torso].reshape(3, 3).T @ np.array([0.0, 1.0, 0.0])
         self._ring_q = self._key["ring"][7:]
         self._form_q = np.array([self._key[FORM_KEYS[f]][7:] for f in MODES])
         self._posture = self._key["home"][7:].copy()
@@ -224,7 +233,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         # ring shape (lenient, so rocking and pushing off still count) times how
         # well the ring stands on its rim: the axle is the torso's x axis and must
         # stay level, a ring lying on its side scores 0
-        axle_z = abs(float(self.data.xmat[self._torso][6]))
+        axle_z = abs(float((self.data.xmat[self._torso].reshape(3, 3) @ self._axle)[2]))
         roll = float(np.exp(-np.mean(diff ** 2) / 0.3)) * (1.0 - axle_z)
         walk *= 1.0 - roll   # a ring also lifts the torso, but it is not standing
         return np.array([crawl, walk, roll])

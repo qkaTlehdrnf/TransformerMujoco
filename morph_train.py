@@ -215,7 +215,10 @@ def parse_env_kw(text):
     out = {}
     for item in filter(None, (text or "").split(",")):
         k, v = item.split("=")
-        out[k.strip()] = float(v)
+        try:
+            out[k.strip()] = float(v)
+        except ValueError:   # a path, e.g. roll_pose=...npy
+            out[k.strip()] = v.strip()
     return out
 
 
