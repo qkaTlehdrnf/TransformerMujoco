@@ -210,8 +210,18 @@ def make_high_policy(env, args, device="cpu"):
 
 
 # ---------------------------------------------------------------- stages
+def parse_env_kw(text):
+    """'a=1,b=0.5' -> {'a': 1.0, 'b': 0.5} (extra XiaoTianMorphEnv arguments)"""
+    out = {}
+    for item in filter(None, (text or "").split(",")):
+        k, v = item.split("=")
+        out[k.strip()] = float(v)
+    return out
+
+
 def train_low(args):
     kwargs = {"mode": args.mode} if args.mode else {}
+    kwargs.update(parse_env_kw(args.env_kw))
     make = lambda: gym.make("custom_env:XiaoTianMorph-v0", **kwargs)
     env = make()
     policy = make_policy(args, env, "cpu")
@@ -227,7 +237,8 @@ def train_low(args):
     buffer = ts.data.VectorReplayBuffer(args.buffer_size, len(train_envs))
     train_c = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
     test_c = ts.data.Collector(policy, test_envs)
-    log_path = os.path.join(args.logdir, "morph", "low" + (f"_{args.mode}" if args.mode else ""))
+    log_path = os.path.join(args.logdir, "morph", "low" + (f"_{args.mode}" if args.mode else "")
+                            + (f"_{args.tag}" if args.tag else ""))
     buf_path = os.path.join(log_path, "buffer")
     if args.resume and args.save_buffer_every and os.path.exists(os.path.join(buf_path, "state.json")):
         # an empty replay buffer after a resume made the critics diverge; reuse the old one
@@ -419,6 +430,9 @@ def get_args():
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--start-timesteps", type=int, default=10_000)
     p.add_argument("--resume", default=None)
+    p.add_argument("--env-kw", default="", help="low: extra env arguments, e.g. "
+                   "'progress_clip=1.5,form_weight=0.05,energy_ref_speed=0.4'")
+    p.add_argument("--tag", default="", help="low: suffix for the run directory")
     p.add_argument("--init-alpha", type=float, default=None,
                    help="SAC temperature for --resume from a checkpoint saved without one")
     p.add_argument("--lr-warmup", type=int, default=0,
