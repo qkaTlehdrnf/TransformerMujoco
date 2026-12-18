@@ -94,6 +94,9 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         energy_ref_speed=None,      # m/s; if set, energy is charged per metre (scaled by ref/speed)
         roll_pose=None,             # .npy with a full qpos replacing the ring as the roll form
         crawl_pose=None,            # .npy with 20 joint angles replacing the flat crawl posture
+        cpg_state=None,             # .npz (qpos, qvel, t) on the gait's cycle: crawl episodes start there
+        cpg_gait=None,              # .npy (q0, A, phase, f) of an open-loop gait: in crawl mode the
+                                    # posture follows q0 + A sin(2 pi f t + phase), actions correct it
         progress_gate=1.0,          # 1: progress only pays while in the commanded form; 0: always
         tunnel_height=(0.13, 0.17),  # m, ceiling height range
         step_height=(0.03, 0.07),    # m
@@ -104,7 +107,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
                                 smooth_weight, goal_bonus, progress_clip, energy_ref_speed,
-                                roll_pose, crawl_pose, progress_gate, tunnel_height, step_height, **kwargs)
+                                roll_pose, crawl_pose, cpg_state, cpg_gait, progress_gate, tunnel_height, step_height, **kwargs)
         self._progress_clip = progress_clip
         self._energy_ref_speed = energy_ref_speed
         self._terrains = tuple(terrains)
@@ -147,6 +150,9 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
             # the pose is saved standing up with its axle along world y
             self._axle = self.data.xmat[self._torso].reshape(3, 3).T @ np.array([0.0, 1.0, 0.0])
         self._progress_gate = progress_gate
+        self._cpg = np.load(cpg_gait) if cpg_gait else None
+        self._cpg_state = dict(np.load(cpg_state)) if cpg_state else None
+        self._t = 0.0
         if crawl_pose:   # e.g. the low scuttle posture found by the open-loop gait search
             self._key["flat"] = self._key["flat"].copy()
             self._key["flat"][7:] = np.clip(np.load(crawl_pose)[:20], self._jlo, self._jhi)
@@ -315,6 +321,23 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         qpos[:2] -= self.torso_pos[:2]
         self.set_state(qpos, np.zeros(self.model.nv))
         self.mode = MODES.index(self._fixed_mode) if self._fixed_mode else int(rng.integers(len(MODES)))
+        if self._cpg_state is not None and MODES[self.mode] == "crawl":
+            # start on the open-loop gait's cycle, turned to a random heading
+            c = self._cpg_state
+            qpos, qvel = c["qpos"].copy(), c["qvel"].copy()
+            rot = np.array([np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)])
+            mujoco.mju_mulQuat(quat, rot, qpos[3:7]); qpos[3:7] = quat
+            R = np.array([[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]])
+            qvel[:3] = R @ qvel[:3]   # free joint: world-frame linear velocity (angular is local)
+            self.set_state(qpos, qvel)
+            qpos[:2] -= self.torso_pos[:2]
+            self.set_state(qpos, qvel)
+            self._t = float(c["t"])
+            self._posture = qpos[7:].copy()
+            self._prev_action = np.zeros(21)
+            self._dist = self._goal_dist()
+            return self._get_obs()
+        self._t = 0.0
         # hold the start pose for a moment so the robot settles on the ground
         self._posture = qpos[7:].copy()
         self._prev_action = (np.zeros(21) if self._residual
@@ -328,7 +351,13 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
 
     def step(self, action):
         action = np.clip(action, -1, 1)
-        if self._residual:   # glide the posture towards the commanded form's
+        self._t += self.dt
+        if self._cpg is not None and MODES[self.mode] == "crawl":   # follow the open-loop gait
+            g = self._cpg
+            self._posture = np.clip(g[:20] + np.clip(g[20:40], 0, 1.2)
+                                    * np.sin(2 * np.pi * np.clip(g[60], 0.3, 3.0) * self._t + g[40:60]),
+                                    self._jlo, self._jhi)
+        elif self._residual:   # glide the posture towards the commanded form's
             rate = (action[20] + 1) / 2 * min(1.0, self.dt / self._posture_tau)
             self._posture += (self._form_q[self.mode] - self._posture) * rate
         self.do_simulation(action, self.frame_skip)
