@@ -7,7 +7,8 @@ m=mujoco.MjModel.from_xml_path(M); d=mujoco.MjData(m)
 start=sys.argv[1]; iters=int(sys.argv[2]) if len(sys.argv)>2 else 30
 key=np.load(os.path.join(os.path.dirname(M), "spoke_pose_r30.npy")) if start=="spoke" else m.key_qpos[m.key(start).id].copy()
 lo,hi=m.jnt_range[1:].T; act=m.actuator_trnid[:,0]-1  # motor i drives joint act[i] (0-based among the 20)
-KP,KD,TMAX=12.0,0.4,5.0; DT=m.opt.timestep; SUB=int(round(0.02/DT))
+KP,KD=12.0,0.4; TMAX=float(os.environ.get('STALL',5)); WMAX=float(os.environ.get('WMAX',0))  # WMAX>0: DC torque-speed curve
+DT=m.opt.timestep; SUB=int(round(0.02/DT))
 SECS=float(__import__("os").environ.get("SECS",5))
 def unpack(th):
     q0=np.clip(th[:20],lo,hi); A=np.clip(th[20:40],0,1.2); ph=th[40:60]; f=float(np.clip(th[60],0.3,3.0)); return q0,A,ph,f
@@ -26,7 +27,10 @@ def rollout(th, secs=5.0, frames=None):
             if p0 is None: p0=d.subtree_com[1][:2].copy()
             tgt=np.clip(q0+A*np.sin(2*np.pi*f*(t-0.6)+ph),lo,hi)
         for _ in range(SUB):
-            tau=np.clip(KP*(tgt-d.qpos[7:])-KD*d.qvel[6:],-TMAX,TMAX)
+            tau=KP*(tgt-d.qpos[7:])-KD*d.qvel[6:]
+            if WMAX>0:
+                w=d.qvel[6:]/WMAX; tau=np.clip(tau,TMAX*np.clip(-1-w,-1,0),TMAX*np.clip(1-w,0,1))
+            else: tau=np.clip(tau,-TMAX,TMAX)
             d.ctrl[:]=tau[act]; mujoco.mj_step(m,d)
             if p0 is not None: energy+=np.abs(tau*d.qvel[6:]).sum()*DT
         if frames is not None and k%2==0: frames(d)
