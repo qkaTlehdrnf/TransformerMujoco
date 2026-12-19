@@ -8,6 +8,7 @@ start=sys.argv[1]; iters=int(sys.argv[2]) if len(sys.argv)>2 else 30
 key=np.load(os.path.join(os.path.dirname(M), "spoke_pose_r30.npy")) if start=="spoke" else m.key_qpos[m.key(start).id].copy()
 lo,hi=m.jnt_range[1:].T; act=m.actuator_trnid[:,0]-1  # motor i drives joint act[i] (0-based among the 20)
 KP,KD,TMAX=12.0,0.4,5.0; DT=m.opt.timestep; SUB=int(round(0.02/DT))
+SECS=float(__import__("os").environ.get("SECS",5))
 def unpack(th):
     q0=np.clip(th[:20],lo,hi); A=np.clip(th[20:40],0,1.2); ph=th[40:60]; f=float(np.clip(th[60],0.3,3.0)); return q0,A,ph,f
 def rollout(th, secs=5.0, frames=None):
@@ -33,15 +34,19 @@ def rollout(th, secs=5.0, frames=None):
     return float(np.linalg.norm(disp))/secs, energy/secs, disp
 if __name__=="__main__":
     rng=np.random.default_rng(hash(start)%1000)
-    mu=np.concatenate([key[7:],np.full(20,0.3),np.zeros(20),[1.5]])
-    sd=np.concatenate([np.full(20,0.3),np.full(20,0.25),np.full(20,1.5),[0.6]])
+    init=sys.argv[3] if len(sys.argv)>3 else None
+    if init:   # refine a found gait
+        mu=np.load(init); sd=np.concatenate([np.full(20,0.1),np.full(20,0.08),np.full(20,0.4),[0.2]])
+    else:
+        mu=np.concatenate([key[7:],np.full(20,0.3),np.zeros(20),[1.5]])
+        sd=np.concatenate([np.full(20,0.3),np.full(20,0.25),np.full(20,1.5),[0.6]])
     best=(-1,None,0); t0=time.time()
     for it in range(iters):
         X=mu+sd*rng.standard_normal((40,61))
-        R=[rollout(x) for x in X]; F=np.array([r[0] for r in R])
+        R=[rollout(x, secs=SECS) for x in X]; F=np.array([r[0] for r in R])
         i=F.argmax()
         if F[i]>best[0]: best=(F[i],X[i].copy(),R[i][1])
         el=X[np.argsort(F)[-8:]]; mu=el.mean(0); sd=0.8*sd+0.2*(el.std(0)+np.r_[np.full(20,0.02),np.full(20,0.02),np.full(20,0.1),[0.05]])
         print(f"{start} it {it} best-of-iter {F.max():.2f} m/s  mean-elite {np.sort(F)[-8:].mean():.2f}  overall {best[0]:.2f} m/s @ {best[2]:.0f} W  ({time.time()-t0:.0f}s)",flush=True)
-        np.save(f"best_{start}.npy",best[1])
+        np.save(f"best_{start}{__import__('os').environ.get('TAG','')}.npy",best[1])
     v,p,disp=rollout(best[1]); print("FINAL",start,"speed",round(v,3),"m/s power",round(p,1),"W disp",np.round(disp,2))
