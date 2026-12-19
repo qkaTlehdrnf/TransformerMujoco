@@ -98,6 +98,9 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         cpg_gait=None,              # .npy (q0, A, phase, f) of an open-loop gait: in crawl mode the
                                     # posture follows q0 + A sin(2 pi f t + phase), actions correct it
         progress_gate=1.0,          # 1: progress only pays while in the commanded form; 0: always
+        servo_stall=5.0,            # N m, stall torque of every servo
+        servo_wmax=None,            # rad/s, no-load speed: if set, torque falls linearly with speed
+                                    # (DC-motor curve), so a joint cannot be strong and fast at once
         tunnel_height=(0.13, 0.17),  # m, ceiling height range
         step_height=(0.03, 0.07),    # m
         **kwargs
@@ -107,7 +110,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
                                 smooth_weight, goal_bonus, progress_clip, energy_ref_speed,
-                                roll_pose, crawl_pose, cpg_state, cpg_gait, progress_gate, tunnel_height, step_height, **kwargs)
+                                roll_pose, crawl_pose, cpg_state, cpg_gait, progress_gate, servo_stall, servo_wmax, tunnel_height, step_height, **kwargs)
         self._progress_clip = progress_clip
         self._energy_ref_speed = energy_ref_speed
         self._terrains = tuple(terrains)
@@ -122,6 +125,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         self._action_scale = action_scale
         self._posture_tau = posture_tau
         self._kp, self._kd = kp, kd
+        self._stall, self._wmax = servo_stall, servo_wmax
         self._w = dict(progress=progress_weight, form=form_weight, energy=energy_weight,
                        smooth=smooth_weight, goal=goal_bonus)
         self.mode = 0
@@ -181,7 +185,12 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         self._power = 0.0
         for _ in range(n_frames):
             q, qd = self.data.qpos[7:], self.data.qvel[6:]
-            tau = np.clip(self._kp * (target - q) - self._kd * qd, -5, 5)
+            tau = self._kp * (target - q) - self._kd * qd
+            if self._wmax:
+                w = qd / self._wmax  # driving with the motion loses torque, braking keeps it
+                tau = np.clip(tau, self._stall * np.clip(-1 - w, -1, 0), self._stall * np.clip(1 - w, 0, 1))
+            else:
+                tau = np.clip(tau, -self._stall, self._stall)
             self.data.ctrl[:] = tau[self._act_dof]
             mujoco.mj_step(self.model, self.data)
             self._power += np.abs(tau * self.data.qvel[6:]).sum()
