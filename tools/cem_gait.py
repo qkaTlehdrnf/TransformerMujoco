@@ -2,7 +2,7 @@
 # for the fastest open-loop motion on flat ground. Usage: cem_gait.py <start: flat|stand|ring|spoke> [iters]
 import mujoco, numpy as np, sys, json, time
 import os
-M=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "custom_env", "assets", "scene_morph.xml")
+M=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "custom_env", "assets", "scene_real.xml" if os.environ.get("MODEL")=="real" else "scene_morph.xml")
 m=mujoco.MjModel.from_xml_path(M); d=mujoco.MjData(m)
 start=sys.argv[1]; iters=int(sys.argv[2]) if len(sys.argv)>2 else 30
 key=np.load(os.path.join(os.path.dirname(M), "spoke_pose_r30.npy")) if start=="spoke" else m.key_qpos[m.key(start).id].copy()

@@ -41,7 +41,10 @@ from gym import utils
 from gym.envs.mujoco import MujocoEnv
 from gym.spaces import Box
 
-XML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "scene_morph.xml")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+XML = os.path.join(ASSETS, "scene_morph.xml")
+# "real": convex-piece collisions, plastic friction, gear friction (tools/make_real_model.py)
+MODELS = {"morph": XML, "real": os.path.join(ASSETS, "scene_real.xml")}
 
 MODES = ("crawl", "walk", "roll")
 TERRAINS = ("flat", "rough", "step", "tunnel")
@@ -101,6 +104,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         servo_stall=5.0,            # N m, stall torque of every servo
         servo_wmax=None,            # rad/s, no-load speed: if set, torque falls linearly with speed
                                     # (DC-motor curve), so a joint cannot be strong and fast at once
+        model="morph",              # "real": convex-piece collisions, plastic friction (see MODELS)
         tunnel_height=(0.13, 0.17),  # m, ceiling height range
         step_height=(0.03, 0.07),    # m
         **kwargs
@@ -110,7 +114,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
                                 posture_tau, frame_skip, kp, kd,
                                 progress_weight, form_weight, energy_weight,
                                 smooth_weight, goal_bonus, progress_clip, energy_ref_speed,
-                                roll_pose, crawl_pose, cpg_state, cpg_gait, progress_gate, servo_stall, servo_wmax, tunnel_height, step_height, **kwargs)
+                                roll_pose, crawl_pose, cpg_state, cpg_gait, progress_gate, servo_stall, servo_wmax, model, tunnel_height, step_height, **kwargs)
         self._progress_clip = progress_clip
         self._energy_ref_speed = energy_ref_speed
         self._terrains = tuple(terrains)
@@ -134,7 +138,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         self.course = []
 
         obs_dim = OBS_INDEX["scan"].stop
-        MujocoEnv.__init__(self, XML, frame_skip,
+        MujocoEnv.__init__(self, MODELS[model], frame_skip,
                            observation_space=Box(-np.inf, np.inf, (obs_dim,), np.float64),
                            **kwargs)
         m = self.model
@@ -169,7 +173,7 @@ class XiaoTianMorphEnv(MujocoEnv, utils.EzPickle):
         # a few hundred mesh vertices per link, to measure the robot's height cheaply
         self._mesh_pts = []
         for g in range(m.ngeom):
-            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH and m.geom_group[g] == 0:
                 a, n = m.mesh_vertadr[m.geom_dataid[g]], m.mesh_vertnum[m.geom_dataid[g]]
                 self._mesh_pts.append((g, m.mesh_vert[a:a + n][:: max(1, n // 200)].copy()))
 
