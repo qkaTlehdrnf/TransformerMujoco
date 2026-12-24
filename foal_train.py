@@ -44,7 +44,7 @@ def save(policy, path):
 
 
 def load(policy, path):
-    state = tc.load(path, map_location="cpu")
+    state = tc.load(path, map_location="cpu", weights_only=False)   # holds numpy arrays
     tmp = path + ".sac"
     tc.save(state["sac"], tmp)
     load_policy_state(inner(policy), tmp)
