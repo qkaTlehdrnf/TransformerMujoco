@@ -45,3 +45,10 @@ register(
     max_episode_steps=1500,
     kwargs={"segments": (2, 3), "mode_switch_prob": 0.0},
 )
+
+# Foal stage 1: stand up from a random fallen state (see custom_env/XiaoTianFoal.py, foal_train.py).
+register(
+    id="XiaoTianFoal-v0",
+    entry_point="custom_env.XiaoTianFoal:XiaoTianFoalEnv",
+    max_episode_steps=500,
+)
