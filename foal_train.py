@@ -80,6 +80,8 @@ def main():
     p.add_argument("--hidden", type=int, nargs="*", default=[256, 256])
     p.add_argument("--lr", type=float, default=3e-4)
     p.add_argument("--start-timesteps", type=int, default=10_000)
+    p.add_argument("--buffer-size", type=int, default=300_000,
+                   help="replay size; 4 runs x 1M transitions overflow the 15 GB box")
     p.add_argument("--resume", default=None)
     p.add_argument("--logdir", default="log")
     p.add_argument("--seed", type=int, default=0)
@@ -95,7 +97,7 @@ def main():
     test_envs = ts.env.DummyVectorEnv([make for _ in range(args.test_envs)])
     train_envs.seed(args.seed)
     test_envs.seed(args.seed + 1)
-    buffer = ts.data.VectorReplayBuffer(1_000_000, len(train_envs))
+    buffer = ts.data.VectorReplayBuffer(args.buffer_size, len(train_envs))
     train_c = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
     test_c = ts.data.Collector(policy, test_envs)
     train_c.collect(n_step=args.start_timesteps, random=not args.resume)
