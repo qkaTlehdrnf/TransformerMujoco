@@ -13,7 +13,9 @@ Built on the morph env (same model, PD servos, observations), but:
 * stage 2 (walking): w_walk > 0 adds the speed towards the goal (a point 20 m away
   in a random direction relative to the body), paid only while the robot is up on
   its legs (upright > 0.7, torso above 70% of target_height), so crawling or
-  rolling on the belly earns nothing.
+  rolling on the belly earns nothing. stand_start is the share of episodes that
+  begin already standing (the standing keyframe), so walking gets practice time
+  instead of every episode being spent getting up.
 
 The servos default to the realistic setting found on 2026-12-23: steel robot
 (7 kg), convex-piece collisions, 3 N m / 60 rpm servos, and a stiffer position
@@ -32,11 +34,12 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
     def __init__(self, hint="up", target_height=STAND_HEIGHT, joint_noise=0.8,
                  fallen_prob=0.5, w_up=1.0, w_height=2.0, w_pose=1.0,
                  model="real", servo_stall=3.0, servo_wmax=6.3, kp=40.0, kd=1.3,
-                 action_scale=1.5, w_walk=0.0, walk_clip=0.8, **kwargs):
+                 action_scale=1.5, w_walk=0.0, walk_clip=0.8, stand_start=0.0,
+                 **kwargs):
         self._hint, self._target_h = hint, target_height
         self._joint_noise, self._fallen_prob = joint_noise, fallen_prob
         self._wf = dict(up=w_up, height=w_height, pose=w_pose, walk=w_walk)
-        self._walk_clip = walk_clip
+        self._walk_clip, self._stand_start = walk_clip, stand_start
         if w_walk > 0:
             kwargs.setdefault("course_length", 20.0)
         kwargs.setdefault("energy_weight", 0.002)
@@ -50,11 +53,13 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
     def reset_model(self):
         super().reset_model()   # builds the (flat) course and the goal far away
         rng, m, d = self.np_random, self.model, self.data
-        qpos = self._key["home"].copy()
-        qpos[7:] = np.clip(qpos[7:] + rng.uniform(-1, 1, 20) * self._joint_noise, self._jlo, self._jhi)
+        standing = rng.uniform() < self._stand_start
+        qpos = self._key["stand" if standing else "home"].copy()
+        noise = 0.05 if standing else self._joint_noise
+        qpos[7:] = np.clip(qpos[7:] + rng.uniform(-1, 1, 20) * noise, self._jlo, self._jhi)
         yaw = rng.uniform(-np.pi, np.pi)
         qpos[3:7] = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]
-        if rng.uniform() < self._fallen_prob:   # on its back or on its side
+        if not standing and rng.uniform() < self._fallen_prob:   # on its back or on its side
             tilt = rng.choice([np.pi, np.pi / 2, -np.pi / 2]) + rng.uniform(-0.3, 0.3)
             axis = rng.choice([0, 1])
             q = np.array([np.cos(tilt / 2), 0, 0, 0]); q[1 + axis] = np.sin(tilt / 2)
@@ -66,11 +71,13 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
         # lift the robot so its lowest point starts 3 cm above the floor
         robot = (m.geom_bodyid >= 1) & (m.geom_bodyid <= 21) & (m.geom_contype > 0)
         low = (d.geom_xpos[robot, 2] - m.geom_rbound[robot]).min()
-        qpos[2] += 0.03 - low
-        self.set_state(qpos, np.zeros(m.nv))
-        for _ in range(800):   # drop limp and settle
-            d.ctrl[:] = 0
-            mujoco.mj_step(m, d)
+        if not standing:   # the standing keyframe already has its feet on the floor
+            qpos[2] += 0.03 - low
+            self.set_state(qpos, np.zeros(m.nv))
+        if not standing:   # a standing start is handed straight to the policy
+            for _ in range(800):   # drop limp and settle
+                d.ctrl[:] = 0
+                mujoco.mj_step(m, d)
         qpos = d.qpos.copy()
         qpos[:2] -= self.torso_pos[:2]
         self.set_state(qpos, d.qvel * 0)
