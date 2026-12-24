@@ -10,6 +10,10 @@ Built on the morph env (same model, PD servos, observations), but:
     hint="up":   turn belly-down (torso up-axis) and lift the torso from 9 cm towards target_height
     hint="pose": the same, plus closeness of the joints to the standing keyframe
   Curiosity (curiosity.py) is added by the trainer (foal_train.py), not here.
+* stage 2 (walking): w_walk > 0 adds the speed towards the goal (a point 20 m away
+  in a random direction relative to the body), paid only while the robot is up on
+  its legs (upright > 0.7, torso above 70% of target_height), so crawling or
+  rolling on the belly earns nothing.
 
 The servos default to the realistic setting found on 2026-12-23: steel robot
 (7 kg), convex-piece collisions, 3 N m / 60 rpm servos, and a stiffer position
@@ -28,10 +32,13 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
     def __init__(self, hint="up", target_height=STAND_HEIGHT, joint_noise=0.8,
                  fallen_prob=0.5, w_up=1.0, w_height=2.0, w_pose=1.0,
                  model="real", servo_stall=3.0, servo_wmax=6.3, kp=40.0, kd=1.3,
-                 action_scale=1.5, **kwargs):
+                 action_scale=1.5, w_walk=0.0, walk_clip=0.8, **kwargs):
         self._hint, self._target_h = hint, target_height
         self._joint_noise, self._fallen_prob = joint_noise, fallen_prob
-        self._wf = dict(up=w_up, height=w_height, pose=w_pose)
+        self._wf = dict(up=w_up, height=w_height, pose=w_pose, walk=w_walk)
+        self._walk_clip = walk_clip
+        if w_walk > 0:
+            kwargs.setdefault("course_length", 20.0)
         kwargs.setdefault("energy_weight", 0.002)
         super().__init__(mode="walk", terrains=("flat",), segments=(0, 0), start_forms=("rest",),
                          residual=True, action_scale=action_scale, posture_tau=1e9,
@@ -84,6 +91,11 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
         if self._hint == "pose":
             err = np.mean((self.data.qpos[7:] - self._stand_q) ** 2)
             r_hint += self._wf["pose"] * np.exp(-err / 0.1) * max(up, 0.0)
+        if self._wf["walk"] > 0:
+            speed = info["progress"]   # m/s towards the goal, from the morph env
+            on_legs = up > 0.7 and h > 0.7 * self._target_h
+            r_hint += self._wf["walk"] * np.clip(speed, -self._walk_clip, self._walk_clip) * on_legs
+            info["speed"] = speed
         r_energy = -self._w["energy"] * self._power
         r_smooth = -self._w["smooth"] * np.mean((action - prev) ** 2)
         stood = up > 0.9 and h > 0.8 * self._target_h
