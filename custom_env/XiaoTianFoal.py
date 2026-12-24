@@ -1,0 +1,92 @@
+"""Foal stage 1: learn to stand up from a random fallen state.
+
+Built on the morph env (same model, PD servos, observations), but:
+
+* every episode starts limp on the floor: the resting pose with large random joint
+  offsets, often on its side or upside down, dropped and left to settle;
+* actions are joint offsets (± action_scale rad) around the resting posture, so
+  the policy can reach almost any joint angle, not one fixed gait;
+* the reward is a short "hint" of which way to get up plus small costs:
+    hint="up":   turn belly-down (torso up-axis) and lift the torso from 9 cm towards target_height
+    hint="pose": the same, plus closeness of the joints to the standing keyframe
+  Curiosity (curiosity.py) is added by the trainer (foal_train.py), not here.
+
+The servos default to the realistic setting found on 2026-12-23: steel robot
+(7 kg), convex-piece collisions, 3 N m / 60 rpm servos, and a stiffer position
+loop (kp 40) because with kp 12 the robot cannot even hold the standing pose.
+"""
+import mujoco
+import numpy as np
+
+from custom_env.XiaoTianMorph import XiaoTianMorphEnv
+
+STAND_HEIGHT = 0.25   # m, torso COM; the standing keyframe is at 0.27
+REST_HEIGHT = 0.09    # m, torso COM lying on the belly
+
+
+class XiaoTianFoalEnv(XiaoTianMorphEnv):
+    def __init__(self, hint="up", target_height=STAND_HEIGHT, joint_noise=0.8,
+                 fallen_prob=0.5, w_up=1.0, w_height=2.0, w_pose=1.0,
+                 model="real", servo_stall=3.0, servo_wmax=6.3, kp=40.0, kd=1.3,
+                 action_scale=1.5, **kwargs):
+        self._hint, self._target_h = hint, target_height
+        self._joint_noise, self._fallen_prob = joint_noise, fallen_prob
+        self._wf = dict(up=w_up, height=w_height, pose=w_pose)
+        kwargs.setdefault("energy_weight", 0.002)
+        super().__init__(mode="walk", terrains=("flat",), segments=(0, 0), start_forms=("rest",),
+                         residual=True, action_scale=action_scale, posture_tau=1e9,
+                         model=model, servo_stall=servo_stall, servo_wmax=servo_wmax,
+                         kp=kp, kd=kd, **kwargs)
+        self._stand_q = self._key["stand"][7:].copy()
+        self.stood_steps = 0
+
+    def reset_model(self):
+        super().reset_model()   # builds the (flat) course and the goal far away
+        rng, m, d = self.np_random, self.model, self.data
+        qpos = self._key["home"].copy()
+        qpos[7:] = np.clip(qpos[7:] + rng.uniform(-1, 1, 20) * self._joint_noise, self._jlo, self._jhi)
+        yaw = rng.uniform(-np.pi, np.pi)
+        qpos[3:7] = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]
+        if rng.uniform() < self._fallen_prob:   # on its back or on its side
+            tilt = rng.choice([np.pi, np.pi / 2, -np.pi / 2]) + rng.uniform(-0.3, 0.3)
+            axis = rng.choice([0, 1])
+            q = np.array([np.cos(tilt / 2), 0, 0, 0]); q[1 + axis] = np.sin(tilt / 2)
+            out = np.empty(4)
+            mujoco.mju_mulQuat(out, qpos[3:7].copy(), q)
+            qpos[3:7] = out
+        self.set_state(qpos, np.zeros(m.nv))
+        # rotations turn about the free joint's origin, which is far from the body:
+        # lift the robot so its lowest point starts 3 cm above the floor
+        robot = (m.geom_bodyid >= 1) & (m.geom_bodyid <= 21) & (m.geom_contype > 0)
+        low = (d.geom_xpos[robot, 2] - m.geom_rbound[robot]).min()
+        qpos[2] += 0.03 - low
+        self.set_state(qpos, np.zeros(m.nv))
+        for _ in range(800):   # drop limp and settle
+            d.ctrl[:] = 0
+            mujoco.mj_step(m, d)
+        qpos = d.qpos.copy()
+        qpos[:2] -= self.torso_pos[:2]
+        self.set_state(qpos, d.qvel * 0)
+        self._posture = self._key["home"][7:].copy()
+        self._prev_action = np.zeros(21)
+        self._dist = self._goal_dist()
+        self.stood_steps = 0
+        return self._get_obs()
+
+    def step(self, action):
+        action = np.clip(action, -1, 1)
+        prev = self._prev_action.copy()
+        obs, _, _, _, info = super().step(action)
+        up, h = self.upright, float(self.torso_pos[2])
+        # 0 while lying on the belly; up to w_up for righting, w_height for lifting the torso
+        lift = np.clip((h - REST_HEIGHT) / (self._target_h - REST_HEIGHT), 0, 1) * max(up, 0.0)
+        r_hint = self._wf["up"] * (up - 1) / 2 + self._wf["height"] * lift
+        if self._hint == "pose":
+            err = np.mean((self.data.qpos[7:] - self._stand_q) ** 2)
+            r_hint += self._wf["pose"] * np.exp(-err / 0.1) * max(up, 0.0)
+        r_energy = -self._w["energy"] * self._power
+        r_smooth = -self._w["smooth"] * np.mean((action - prev) ** 2)
+        stood = up > 0.9 and h > 0.8 * self._target_h
+        self.stood_steps = self.stood_steps + 1 if stood else 0
+        info.update(up=up, height=h, stood=stood, stood_steps=self.stood_steps, r_hint=r_hint)
+        return obs, r_hint + r_energy + r_smooth, False, False, info
