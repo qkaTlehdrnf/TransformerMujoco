@@ -15,6 +15,7 @@ would already work, or that have no way through, are redrawn.
 """
 import mujoco
 import numpy as np
+from scipy.spatial import cKDTree
 from skimage.graph import MCP_Geometric
 
 from custom_env.XiaoTianFoal import XiaoTianFoalEnv
@@ -169,6 +170,11 @@ class XiaoTianVisionEnv(XiaoTianFoalEnv):
         self.goal = self.torso_pos[:2] + 20.0 * np.array([np.cos(direction), np.sin(direction)])
         self._dist = self._goal_dist()
 
+    def stand_action(self, blend=1.0):
+        """Action that moves the joints from where they are to the standing pose."""
+        q = self.data.qpos[7:] * (1 - blend) + self._stand_q * blend
+        return np.append(np.clip((q - self._posture) / self._action_scale, -1, 1), 0.0)
+
     def believed_pose(self):
         """x, y, heading from drifting odometry."""
         return self._odo_xy[0], self._odo_xy[1], wrap(self.heading + self._odo_yaw_err)
@@ -219,4 +225,19 @@ class XiaoTianVisionEnv(XiaoTianFoalEnv):
         rz = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
         rot = rz @ d.cam_xmat[self._cam_id].reshape(3, 3)
         off = rz @ (d.cam_xpos[self._cam_id] - [*self.torso_pos[:2], 0])
-        return dict(rgb=rgb, depth=depth, pos=off + [*self._odo_xy, 0], rot=rot)
+        return dict(rgb=rgb, depth=depth, own=self._own_pixels(depth), pos=off + [*self._odo_xy, 0], rot=rot)
+
+    def _own_pixels(self, depth):
+        """Pixels that show the robot's own legs, from its joint angles."""
+        d = self.data
+        own = np.zeros(depth.shape, bool)
+        near = depth < 0.6
+        if near.any():
+            pts = np.concatenate([d.geom_xpos[g] + p @ d.geom_xmat[g].reshape(3, 3).T for g, p in self._mesh_pts])
+            f = 0.5 * CAM_H / np.tan(np.radians(CAM_FOVY) / 2)
+            v, u = np.nonzero(near)
+            z = depth[near]
+            ray = np.stack([(u + .5 - CAM_W / 2) / f * z, -(v + .5 - CAM_H / 2) / f * z, -z], -1)
+            seen = ray @ d.cam_xmat[self._cam_id].reshape(3, 3).T + d.cam_xpos[self._cam_id]
+            own[near] = cKDTree(pts).query(seen, distance_upper_bound=0.04)[0] < 0.04
+        return own
