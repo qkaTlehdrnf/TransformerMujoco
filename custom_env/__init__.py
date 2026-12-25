@@ -52,3 +52,10 @@ register(
     entry_point="custom_env.XiaoTianFoal:XiaoTianFoalEnv",
     max_episode_steps=500,
 )
+
+# Seeing: camera on the head, random obstacle yard, glowing goal (see vision_nav.py).
+register(
+    id="XiaoTianVision-v0",
+    entry_point="custom_env.XiaoTianVision:XiaoTianVisionEnv",
+    max_episode_steps=2000,
+)

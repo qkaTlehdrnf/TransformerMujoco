@@ -44,7 +44,8 @@ from gym.spaces import Box
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 XML = os.path.join(ASSETS, "scene_morph.xml")
 # "real": convex-piece collisions, plastic friction, gear friction (tools/make_real_model.py)
-MODELS = {"morph": XML, "real": os.path.join(ASSETS, "scene_real.xml")}
+MODELS = {"morph": XML, "real": os.path.join(ASSETS, "scene_real.xml"),
+          "arena": os.path.join(ASSETS, "scene_arena.xml")}   # yard with obstacles (tools/make_arena.py)
 
 MODES = ("crawl", "walk", "roll")
 TERRAINS = ("flat", "rough", "step", "tunnel")
