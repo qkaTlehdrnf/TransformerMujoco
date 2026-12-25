@@ -2,8 +2,8 @@
 """See, plan, walk: reach the goal through random obstacles using the head camera.
 
     camera (10 Hz)  ->  Eyes: depth image -> obstacle map, green glow -> goal position
-    planner (10 Hz) ->  Navigator: distance-to-goal field over that map, then pick the
-                        walking direction whose predicted track is shortest and safe
+    planner (10 Hz) ->  Navigator: shortest safe route over that map that the walker can
+                        really follow (A* with its turning radius), then the direction to walk
     walker (50 Hz)  ->  the reinforcement-learned walking policy (foal_train.py)
 
 Nothing here reads the simulator's obstacle list; that is only used for scoring
@@ -13,11 +13,10 @@ Nothing here reads the simulator's obstacle list; that is only used for scoring
     python vision_nav.py eval --walker walker.pth --seeds 0:24 --blind    # straight ahead
 """
 import argparse
+import heapq
 import json
 import shutil
 import tempfile
-
-import heapq
 
 import gym
 import numba
