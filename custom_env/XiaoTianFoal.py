@@ -23,6 +23,8 @@ Built on the morph env (same model, PD servos, observations), but:
   that stand-up policy runs first, inside reset, until it is up (upright > 0.9,
   torso above 20 cm) or helper_steps pass; the learner takes over from wherever it
   got to, so it trains on exactly the handover states it will meet.
+  turn_prob: per-step chance that the goal jumps to a new random direction, so the
+  walker learns to turn sharply on command (needed for steering around obstacles).
 
 The servos default to the realistic setting found on 2026-12-23: steel robot
 (7 kg), convex-piece collisions, 3 N m / 60 rpm servos, and a stiffer position
@@ -43,7 +45,8 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
                  model="real", servo_stall=3.0, servo_wmax=6.3, kp=40.0, kd=1.3,
                  action_scale=1.5, w_walk=0.0, walk_clip=0.8, stand_start=0.0,
                  handoff_start=0.0, handoff_states="foal_stood_states.npz",
-                 helper_policy=None, helper_prob=0.0, helper_steps=300, **kwargs):
+                 helper_policy=None, helper_prob=0.0, helper_steps=300, turn_prob=0.0, **kwargs):
+        self._turn_prob = turn_prob
         self._hint, self._target_h = hint, target_height
         self._joint_noise, self._fallen_prob = joint_noise, fallen_prob
         self._wf = dict(up=w_up, height=w_height, pose=w_pose, walk=w_walk)
@@ -152,6 +155,10 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
     def step(self, action):
         action = np.clip(action, -1, 1)
         prev = self._prev_action.copy()
+        if self._turn_prob and self.np_random.uniform() < self._turn_prob:   # new direction to walk in
+            a = self.np_random.uniform(-np.pi, np.pi)
+            self.goal = self.torso_pos[:2] + self._course_length * np.array([np.cos(a), np.sin(a)])
+            self._dist = self._goal_dist()
         obs, _, _, _, info = super().step(action)
         up, h = self.upright, float(self.torso_pos[2])
         # 0 while lying on the belly; up to w_up for righting, w_height for lifting the torso
