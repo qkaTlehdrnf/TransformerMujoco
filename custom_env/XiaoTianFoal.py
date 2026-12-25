@@ -19,6 +19,10 @@ Built on the morph env (same model, PD servos, observations), but:
   begin from a recorded state where a stand-up policy had just stood up
   (handoff_states, an .npz of qpos/qvel), so a walking policy learns to set off
   from the postures the stand-up policy hands it, not only from the keyframe.
+  helper_policy (a foal_train checkpoint) with helper_prob: from a fallen start,
+  that stand-up policy runs first, inside reset, until it is up (upright > 0.9,
+  torso above 20 cm) or helper_steps pass; the learner takes over from wherever it
+  got to, so it trains on exactly the handover states it will meet.
 
 The servos default to the realistic setting found on 2026-12-23: steel robot
 (7 kg), convex-piece collisions, 3 N m / 60 rpm servos, and a stiffer position
@@ -38,12 +42,15 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
                  fallen_prob=0.5, w_up=1.0, w_height=2.0, w_pose=1.0,
                  model="real", servo_stall=3.0, servo_wmax=6.3, kp=40.0, kd=1.3,
                  action_scale=1.5, w_walk=0.0, walk_clip=0.8, stand_start=0.0,
-                 handoff_start=0.0, handoff_states="foal_stood_states.npz", **kwargs):
+                 handoff_start=0.0, handoff_states="foal_stood_states.npz",
+                 helper_policy=None, helper_prob=0.0, helper_steps=300, **kwargs):
         self._hint, self._target_h = hint, target_height
         self._joint_noise, self._fallen_prob = joint_noise, fallen_prob
         self._wf = dict(up=w_up, height=w_height, pose=w_pose, walk=w_walk)
         self._walk_clip, self._stand_start = walk_clip, stand_start
         self._handoff_start, self._handoff = handoff_start, None
+        self._helper_path, self._helper_prob, self._helper_steps = helper_policy, helper_prob, helper_steps
+        self._helper = None
         if handoff_start > 0:
             import os
             f = np.load(os.path.join(os.path.dirname(__file__), "assets", handoff_states))
@@ -95,7 +102,33 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
         self._prev_action = np.zeros(21)
         self._dist = self._goal_dist()
         self.stood_steps = 0
+        if not standing and self._helper_path and rng.uniform() < self._helper_prob:
+            self._run_helper()
         return self._get_obs()
+
+    def _run_helper(self):
+        if self._helper is None:   # loaded lazily: foal_train imports this package
+            import argparse
+            import gym
+            from foal_train import build, load
+            spaces = gym.make("custom_env:XiaoTianFoal-v0")
+            self._helper = build(argparse.Namespace(hidden=[256, 256], lr=3e-4, curiosity=0.0), spaces)
+            load(self._helper, self._helper_path)
+            self._helper.eval()
+        import torch as tc
+        from tianshou.data import Batch, to_numpy
+        obs = self._get_obs()
+        for _ in range(self._helper_steps):
+            with tc.no_grad():
+                a = self._helper.map_action(to_numpy(self._helper(Batch(obs=obs[None], info={})).act))[0]
+            obs, _, _, _, info = XiaoTianFoalEnv.step(self, a)
+            if info["up"] > 0.9 and info["height"] > 0.2:
+                break
+        qpos = self.data.qpos.copy()   # recentre so the goal distance starts fresh
+        qpos[:2] -= self.torso_pos[:2]
+        self.set_state(qpos, self.data.qvel.copy())
+        self._dist = self._goal_dist()
+        self.stood_steps = 0
 
     def _handoff_reset(self, rng):
         qs, vs = self._handoff
