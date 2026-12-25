@@ -15,7 +15,10 @@ Built on the morph env (same model, PD servos, observations), but:
   its legs (upright > 0.7, torso above 70% of target_height), so crawling or
   rolling on the belly earns nothing. stand_start is the share of episodes that
   begin already standing (the standing keyframe), so walking gets practice time
-  instead of every episode being spent getting up.
+  instead of every episode being spent getting up. handoff_start is the share that
+  begin from a recorded state where a stand-up policy had just stood up
+  (handoff_states, an .npz of qpos/qvel), so a walking policy learns to set off
+  from the postures the stand-up policy hands it, not only from the keyframe.
 
 The servos default to the realistic setting found on 2026-12-23: steel robot
 (7 kg), convex-piece collisions, 3 N m / 60 rpm servos, and a stiffer position
@@ -35,11 +38,16 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
                  fallen_prob=0.5, w_up=1.0, w_height=2.0, w_pose=1.0,
                  model="real", servo_stall=3.0, servo_wmax=6.3, kp=40.0, kd=1.3,
                  action_scale=1.5, w_walk=0.0, walk_clip=0.8, stand_start=0.0,
-                 **kwargs):
+                 handoff_start=0.0, handoff_states="foal_stood_states.npz", **kwargs):
         self._hint, self._target_h = hint, target_height
         self._joint_noise, self._fallen_prob = joint_noise, fallen_prob
         self._wf = dict(up=w_up, height=w_height, pose=w_pose, walk=w_walk)
         self._walk_clip, self._stand_start = walk_clip, stand_start
+        self._handoff_start, self._handoff = handoff_start, None
+        if handoff_start > 0:
+            import os
+            f = np.load(os.path.join(os.path.dirname(__file__), "assets", handoff_states))
+            self._handoff = (f["qpos"], f["qvel"])
         if w_walk > 0:
             kwargs.setdefault("course_length", 20.0)
         kwargs.setdefault("energy_weight", 0.002)
@@ -53,6 +61,8 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
     def reset_model(self):
         super().reset_model()   # builds the (flat) course and the goal far away
         rng, m, d = self.np_random, self.model, self.data
+        if self._handoff is not None and rng.uniform() < self._handoff_start:
+            return self._handoff_reset(rng)
         standing = rng.uniform() < self._stand_start
         qpos = self._key["stand" if standing else "home"].copy()
         noise = 0.05 if standing else self._joint_noise
@@ -81,6 +91,25 @@ class XiaoTianFoalEnv(XiaoTianMorphEnv):
         qpos = d.qpos.copy()
         qpos[:2] -= self.torso_pos[:2]
         self.set_state(qpos, d.qvel * 0)
+        self._posture = self._key["home"][7:].copy()
+        self._prev_action = np.zeros(21)
+        self._dist = self._goal_dist()
+        self.stood_steps = 0
+        return self._get_obs()
+
+    def _handoff_reset(self, rng):
+        qs, vs = self._handoff
+        j = rng.integers(len(qs))
+        qpos, qvel = qs[j].copy(), vs[j].copy()
+        yaw = rng.uniform(-np.pi, np.pi)   # random heading relative to the goal
+        out = np.empty(4)
+        mujoco.mju_mulQuat(out, np.array([np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]), qpos[3:7].copy())
+        qpos[3:7] = out
+        rot = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
+        qvel[:2], qvel[3:5] = rot @ qvel[:2], rot @ qvel[3:5]
+        self.set_state(qpos, qvel)
+        qpos[:2] -= self.torso_pos[:2]
+        self.set_state(qpos, qvel)
         self._posture = self._key["home"][7:].copy()
         self._prev_action = np.zeros(21)
         self._dist = self._goal_dist()
