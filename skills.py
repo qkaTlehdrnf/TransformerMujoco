@@ -30,7 +30,8 @@ from curiosity import RunningNorm
 
 class SkillDiscriminatorPolicy(BasePolicy):
     def __init__(self, policy: BasePolicy, n_skills: int, feat_slice: Sequence[int],
-                 weight: float = 1.0, hidden: int = 256, lr: float = 3e-4,
+                 weight: float = 1.0, hidden: int = 128, lr: float = 3e-4,
+                 input_noise: float = 0.2,
                  clip: float = 2.0, device: str = "cpu", **kwargs: Any) -> None:
         super().__init__(action_space=policy.action_space, **kwargs)
         self.policy, self.n_skills = policy, n_skills
@@ -43,6 +44,7 @@ class SkillDiscriminatorPolicy(BasePolicy):
         self.norm = RunningNorm(dim)
         self.weight, self.clip, self.device = weight, clip, device
         self.acc = 1.0 / n_skills
+        self.input_noise = input_noise   # in std units: blurs single trajectories
 
     def train(self, mode: bool = True) -> "SkillDiscriminatorPolicy":
         self.policy.train(mode)
@@ -96,7 +98,8 @@ class SkillDiscriminatorPolicy(BasePolicy):
         res = self.policy.learn(batch, **kwargs)
         feats, z = self._split(batch.obs_next)
         self.norm.update(feats)
-        logits = self.logits(feats)
+        noisy = self.norm(feats) + self.input_noise * np.random.randn(*feats.shape)
+        logits = self.disc(torch.as_tensor(noisy, dtype=torch.float32, device=self.device))
         target = torch.as_tensor(z, device=self.device)
         loss = nn.functional.cross_entropy(logits, target)
         self.disc_optim.zero_grad()
