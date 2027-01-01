@@ -25,7 +25,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 import custom_env  # noqa: F401  (registers the envs)
 from curiosity import AutoencoderCuriosityPolicy
-from skills import SkillDiscriminatorPolicy
+from skills import SkillDiscriminatorPolicy, SkillMetraPolicy
 from custom_env.XiaoTianMorph import OBS_INDEX
 from morph_train import load_policy_state, parse_env_kw, policy_state
 from tianshou_test import make_policy
@@ -82,7 +82,8 @@ def build(args, env):
     n_skills = getattr(env.unwrapped, "n_skills", 0)
     if getattr(args, "skill_weight", 0) > 0 and n_skills:
         from custom_env.XiaoTianSkill import SKILL_FEATURES
-        policy = SkillDiscriminatorPolicy(policy, n_skills, SKILL_FEATURES, weight=args.skill_weight)
+        cls = SkillMetraPolicy if getattr(args, "skill_method", "diayn") == "metra" else SkillDiscriminatorPolicy
+        policy = cls(policy, n_skills, SKILL_FEATURES, weight=args.skill_weight)
     return policy
 
 
@@ -93,6 +94,8 @@ def main():
     p.add_argument("--env-id", default="custom_env:XiaoTianFoal-v0")
     p.add_argument("--skill-weight", type=float, default=0.0,
                    help="DIAYN skill bonus weight (skill envs such as XiaoTianSkill-v0)")
+    p.add_argument("--skill-method", choices=["diayn", "metra"], default="diayn",
+                   help="diayn: skills that look different; metra: skills that reach far-apart states")
     p.add_argument("--curiosity", type=float, default=0.0)
     p.add_argument("--curiosity-end", type=float, default=0.05)
     p.add_argument("--curiosity-decay", type=int, default=300_000)

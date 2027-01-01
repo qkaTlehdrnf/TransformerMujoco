@@ -9,7 +9,8 @@ runs z alone for 10 s, and the second half is measured:
     top      highest point (m)        speed  planar speed (m/s)
     spin     body rotation (rad/s)    W      mechanical power
     crawl / walk / roll   the morph env's form scores, used here only as labels
-    disc     how often the skill discriminator names z from the state
+    disc     how often the skill discriminator names z from the state (for METRA
+             checkpoints: how often phi's largest coordinate is z, a rough guide)
 
 These labels never enter training: they only say what the skills look like.
 """
@@ -61,7 +62,9 @@ def main():
         kw = parse_env_kw(args.env_kw)
         kw["n_skills"] = n
         env = gym.make("custom_env:XiaoTianSkill-v0", **kw)
+        metra = "skills" in state and "log_lam" in state["skills"]
         policy = build(Namespace(hidden=[256, 256], lr=3e-4, skill_weight=args.skill_weight,
+                                 skill_method="metra" if metra else "diayn",
                                  curiosity=args.curiosity if "ae" in state else 0.0,
                                  curiosity_end=0.05, curiosity_decay=300_000), env)
         load(policy, path)
