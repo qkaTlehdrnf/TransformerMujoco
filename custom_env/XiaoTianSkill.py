@@ -1,0 +1,75 @@
+"""Discrete movement skills discovered by reinforcement learning alone.
+
+No target postures, no keyframes, no hint of which way up is right. The robot
+starts limp on the floor (the foal reset: random joints, often on its side or
+back), and the observation carries a skill number z (one-hot, n_skills of them).
+z is drawn at random at the start and redrawn every switch_steps (3-5 s), so
+the policy also learns to change from one skill into another.
+
+What makes the skills different is not written here but in skills.py: a
+discriminator tries to tell z from the body's state (gravity direction in the
+body frame, body velocities, torso height, joint angles), and the policy is
+paid log q(z | state) + log n_skills, i.e. for being in a state that shows
+which skill it is doing (DIAYN, Eysenbach et al. 2018). Skills therefore spread
+out into body shapes and motions that are easy to tell apart, such as low and
+flat, up on legs, curled and rolling, and they stay discrete because z is.
+
+The env reward is only
+    w_move * planar speed (any direction, clipped at move_clip m/s)
+    - energy (per watt) - jerk (change of action),
+so with w_move > 0 every skill is pushed to travel, and the discriminator pushes
+them to travel in different ways. w_move = 0 gives pure skill discovery.
+
+Actions are the foal env's: joint targets as offsets (+-1.5 rad) around the
+resting posture, which covers nearly the whole joint range.
+"""
+import numpy as np
+
+from custom_env.XiaoTianFoal import XiaoTianFoalEnv
+from custom_env.XiaoTianMorph import OBS_INDEX
+
+# slice of the observation the discriminator sees: gravity, lin/ang velocity, height, joints
+SKILL_FEATURES = (0, OBS_INDEX["q"].stop)
+
+
+class XiaoTianSkillEnv(XiaoTianFoalEnv):
+    def __init__(self, n_skills=4, w_move=5.0, move_clip=0.8, switch_steps=(150, 250),
+                 fixed_skill=None, **kwargs):
+        self.n_skills, self._w_move, self._move_clip = int(n_skills), w_move, move_clip
+        self._switch, self._fixed = switch_steps, fixed_skill
+        self.skill, self._countdown = 0, 0
+        super().__init__(**kwargs)
+        from gym.spaces import Box
+        dim = self.observation_space.shape[0] + self.n_skills
+        self.observation_space = Box(-np.inf, np.inf, (dim,), np.float64)
+
+    def _new_skill(self):
+        rng = self.np_random
+        if self._fixed is not None:
+            self.skill = int(self._fixed)
+        else:
+            self.skill = int(rng.integers(self.n_skills))
+        self._countdown = int(rng.integers(self._switch[0], self._switch[1] + 1))
+
+    def set_skill(self, z, hold=10 ** 9):
+        self.skill, self._countdown = int(z), hold
+
+    def _get_obs(self):
+        obs = super()._get_obs()
+        return np.concatenate([obs, np.eye(self.n_skills)[self.skill]])
+
+    def reset_model(self):
+        self._new_skill()
+        return super().reset_model()
+
+    def step(self, action):
+        obs, r_foal, _, _, info = super().step(action)
+        v = self.data.qvel[:2]
+        speed = float(np.linalg.norm(v))
+        r = self._w_move * min(speed, self._move_clip) + (r_foal - info["r_hint"])   # energy + jerk
+        info.update(skill=self.skill, speed=speed)
+        self._countdown -= 1
+        if self._countdown <= 0 and self._fixed is None:
+            self._new_skill()
+            obs = self._get_obs()
+        return obs, r, False, False, info

@@ -25,22 +25,35 @@ from torch.utils.tensorboard import SummaryWriter
 
 import custom_env  # noqa: F401  (registers the envs)
 from curiosity import AutoencoderCuriosityPolicy
+from skills import SkillDiscriminatorPolicy
 from custom_env.XiaoTianMorph import OBS_INDEX
 from morph_train import load_policy_state, parse_env_kw, policy_state
 from tianshou_test import make_policy
 
 
 def inner(policy):
-    return policy.policy if isinstance(policy, AutoencoderCuriosityPolicy) else policy
+    while isinstance(policy, (AutoencoderCuriosityPolicy, SkillDiscriminatorPolicy)):
+        policy = policy.policy
+    return policy
+
+
+def curious(policy):
+    if isinstance(policy, SkillDiscriminatorPolicy):
+        policy = policy.policy
+    return policy
 
 
 def save(policy, path):
     state = {"sac": policy_state(inner(policy))}
+    if isinstance(policy, SkillDiscriminatorPolicy):
+        state["skills"] = policy.extra_state()
+    top, policy = policy, curious(policy)
     if isinstance(policy, AutoencoderCuriosityPolicy):
         state["ae"] = policy.ae.state_dict()
         state["ae_meta"] = dict(mean=policy.norm.mean, var=policy.norm.var, count=policy.norm.count,
                                 err_mean=policy.err_mean, n_updates=policy.n_updates)
     tc.save(state, path)
+    policy = top
 
 
 def load(policy, path):
@@ -49,6 +62,9 @@ def load(policy, path):
     tc.save(state["sac"], tmp)
     load_policy_state(inner(policy), tmp)
     os.remove(tmp)
+    if "skills" in state and isinstance(policy, SkillDiscriminatorPolicy):
+        policy.load_extra_state(state["skills"])
+    policy = curious(policy)
     if "ae" in state and isinstance(policy, AutoencoderCuriosityPolicy):
         policy.ae.load_state_dict(state["ae"])
         meta = state["ae_meta"]
@@ -63,6 +79,10 @@ def build(args, env):
             policy, obs_slice=(0, OBS_INDEX["q"].stop), obs_dim=env.observation_space.shape[0],
             start_weight=args.curiosity, end_weight=args.curiosity_end,
             decay_updates=args.curiosity_decay)
+    n_skills = getattr(env.unwrapped, "n_skills", 0)
+    if getattr(args, "skill_weight", 0) > 0 and n_skills:
+        from custom_env.XiaoTianSkill import SKILL_FEATURES
+        policy = SkillDiscriminatorPolicy(policy, n_skills, SKILL_FEATURES, weight=args.skill_weight)
     return policy
 
 
@@ -70,6 +90,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--tag", required=True)
     p.add_argument("--env-kw", default="")
+    p.add_argument("--env-id", default="custom_env:XiaoTianFoal-v0")
+    p.add_argument("--skill-weight", type=float, default=0.0,
+                   help="DIAYN skill bonus weight (skill envs such as XiaoTianSkill-v0)")
     p.add_argument("--curiosity", type=float, default=0.0)
     p.add_argument("--curiosity-end", type=float, default=0.05)
     p.add_argument("--curiosity-decay", type=int, default=300_000)
@@ -88,7 +111,7 @@ def main():
     args = p.parse_args()
 
     kw = parse_env_kw(args.env_kw)
-    make = lambda: gym.make("custom_env:XiaoTianFoal-v0", **kw)
+    make = lambda: gym.make(args.env_id, **kw)
     env = make()
     policy = build(args, env)
     if args.resume:
@@ -101,7 +124,7 @@ def main():
     train_c = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
     test_c = ts.data.Collector(policy, test_envs)
     train_c.collect(n_step=args.start_timesteps, random=not args.resume)
-    log_path = os.path.join(args.logdir, "foal", args.tag)
+    log_path = os.path.join(args.logdir, "foal", args.tag)   # same layout for skill runs
     os.makedirs(log_path, exist_ok=True)
     result = ts.trainer.offpolicy_trainer(
         policy, train_c, test_c, max_epoch=args.epochs, step_per_epoch=args.step_per_epoch,
