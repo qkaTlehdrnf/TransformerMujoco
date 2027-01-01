@@ -135,7 +135,7 @@ class SkillMetraPolicy(SkillDiscriminatorPolicy):
     """
 
     def __init__(self, policy: BasePolicy, n_skills: int, feat_slice: Sequence[int],
-                 weight: float = 1.0, hidden: int = 128, lr: float = 1e-4, eps: float = 1e-3,
+                 weight: float = 1.0, hidden: int = 128, lr: float = 1e-3, eps: float = 1e-3,
                  lam: float = 30.0, lam_lr: float = 1e-4, device: str = "cpu", **kwargs: Any) -> None:
         super().__init__(policy, n_skills, feat_slice, weight=weight, hidden=hidden, lr=lr,
                          input_noise=0.0, device=device, **kwargs)
