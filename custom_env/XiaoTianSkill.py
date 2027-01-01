@@ -63,9 +63,11 @@ class XiaoTianSkillEnv(XiaoTianFoalEnv):
         return super().reset_model()
 
     def step(self, action):
+        before = self.torso_pos[:2].copy()
         obs, r_foal, _, _, info = super().step(action)
-        v = self.data.qvel[:2]
-        speed = float(np.linalg.norm(v))
+        # speed of the torso's centre of mass: the free joint's origin lies far outside the
+        # body, so its velocity (qvel[:2]) is large whenever the torso only rocks or spins
+        speed = float(np.linalg.norm(self.torso_pos[:2] - before)) / self.dt
         r = self._w_move * min(speed, self._move_clip) + (r_foal - info["r_hint"])   # energy + jerk
         info.update(skill=self.skill, speed=speed)
         self._countdown -= 1
