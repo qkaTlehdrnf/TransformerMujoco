@@ -1,0 +1,117 @@
+"""Skill discovery (DIAYN): discrete skills that the robot invents itself.
+
+A discriminator q(z | s) learns to guess the skill number z from the state
+the robot reaches. The policy, which sees z, is paid
+
+    r_skill = weight * (log q(z | s') + log K)      (K = number of skills)
+
+on top of the env reward. That is high only when s' gives away which skill is
+running, so different z are pushed into states that are easy to tell apart:
+different body shapes and different ways of moving. Nothing says what those
+should be; with a movement reward in the env they become different ways to
+travel (crawling, walking, rolling, ...), whatever the robot finds.
+
+Works like curiosity.AutoencoderCuriosityPolicy: wraps an off-policy tianshou
+policy (possibly the curiosity wrapper), writes the bonus into the sampled
+rewards for one update and trains the discriminator on the sampled states, so
+old transitions are always judged by the current discriminator.
+"""
+from typing import Any, Dict, Optional, Sequence
+
+import numpy as np
+import torch
+from torch import nn
+
+from tianshou.data import Batch, ReplayBuffer, to_numpy
+from tianshou.policy import BasePolicy
+
+from curiosity import RunningNorm
+
+
+class SkillDiscriminatorPolicy(BasePolicy):
+    def __init__(self, policy: BasePolicy, n_skills: int, feat_slice: Sequence[int],
+                 weight: float = 1.0, hidden: int = 256, lr: float = 3e-4,
+                 clip: float = 2.0, device: str = "cpu", **kwargs: Any) -> None:
+        super().__init__(action_space=policy.action_space, **kwargs)
+        self.policy, self.n_skills = policy, n_skills
+        self.feat = slice(*feat_slice)
+        dim = feat_slice[1] - feat_slice[0]
+        self.disc = nn.Sequential(nn.Linear(dim, hidden), nn.ReLU(),
+                                  nn.Linear(hidden, hidden), nn.ReLU(),
+                                  nn.Linear(hidden, n_skills)).to(device)
+        self.disc_optim = torch.optim.Adam(self.disc.parameters(), lr=lr)
+        self.norm = RunningNorm(dim)
+        self.weight, self.clip, self.device = weight, clip, device
+        self.acc = 1.0 / n_skills
+
+    def train(self, mode: bool = True) -> "SkillDiscriminatorPolicy":
+        self.policy.train(mode)
+        self.disc.train(mode)
+        self.training = mode
+        return self
+
+    def forward(self, batch: Batch, state: Optional[Any] = None, **kwargs: Any) -> Batch:
+        return self.policy.forward(batch, state, **kwargs)
+
+    def exploration_noise(self, act, batch: Batch):
+        return self.policy.exploration_noise(act, batch)
+
+    # ---------------------------------------------------------------- skills
+    def _split(self, obs: np.ndarray):
+        obs = np.asarray(obs, dtype=np.float64)
+        return obs[:, self.feat], obs[:, -self.n_skills:].argmax(1)
+
+    def logits(self, feats: np.ndarray) -> torch.Tensor:
+        x = torch.as_tensor(self.norm(feats), dtype=torch.float32, device=self.device)
+        return self.disc(x)
+
+    def skill_reward(self, obs: np.ndarray) -> np.ndarray:
+        feats, z = self._split(obs)
+        with torch.no_grad():
+            logp = torch.log_softmax(self.logits(feats), 1)[np.arange(len(z)), z]
+        r = to_numpy(logp) + np.log(self.n_skills)
+        return self.weight * np.clip(r, -self.clip * np.log(self.n_skills), np.log(self.n_skills))
+
+    def predict(self, obs: np.ndarray) -> np.ndarray:
+        feats, _ = self._split(obs)
+        with torch.no_grad():
+            return to_numpy(torch.softmax(self.logits(feats), 1))
+
+    def process_fn(self, batch: Batch, buffer: ReplayBuffer, indices: np.ndarray) -> Batch:
+        bonus = self.skill_reward(batch.obs_next)
+        self._saved = (indices, buffer.rew[indices].copy())
+        buffer.rew[indices] += bonus
+        self._orig_rew = batch.rew.copy()
+        self._bonus = bonus
+        batch.rew = batch.rew + bonus
+        return self.policy.process_fn(batch, buffer, indices)
+
+    def post_process_fn(self, batch: Batch, buffer: ReplayBuffer, indices: np.ndarray) -> None:
+        self.policy.post_process_fn(batch, buffer, indices)
+        idx, orig = self._saved
+        buffer.rew[idx] = orig
+        batch.rew = self._orig_rew
+
+    def learn(self, batch: Batch, **kwargs: Any) -> Dict[str, float]:
+        res = self.policy.learn(batch, **kwargs)
+        feats, z = self._split(batch.obs_next)
+        self.norm.update(feats)
+        logits = self.logits(feats)
+        target = torch.as_tensor(z, device=self.device)
+        loss = nn.functional.cross_entropy(logits, target)
+        self.disc_optim.zero_grad()
+        loss.backward()
+        self.disc_optim.step()
+        acc = float((logits.argmax(1) == target).float().mean())
+        self.acc = 0.99 * self.acc + 0.01 * acc
+        res.update({"loss/discriminator": loss.item(), "skill/accuracy": self.acc,
+                    "skill/bonus": float(np.mean(self._bonus))})
+        return res
+
+    def extra_state(self) -> dict:
+        return dict(disc=self.disc.state_dict(), mean=self.norm.mean, var=self.norm.var,
+                    count=self.norm.count, acc=self.acc)
+
+    def load_extra_state(self, s: dict) -> None:
+        self.disc.load_state_dict(s["disc"])
+        self.norm.mean, self.norm.var, self.norm.count, self.acc = s["mean"], s["var"], s["count"], s["acc"]

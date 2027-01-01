@@ -52,3 +52,12 @@ register(
     entry_point="custom_env.XiaoTianFoal:XiaoTianFoalEnv",
     max_episode_steps=500,
 )
+
+# Discrete skills discovered by RL alone (no target poses): skill one-hot in the observation,
+# a discriminator (skills.py) pays for being recognisable, plus optional speed
+# (see custom_env/XiaoTianSkill.py).
+register(
+    id="XiaoTianSkill-v0",
+    entry_point="custom_env.XiaoTianSkill:XiaoTianSkillEnv",
+    max_episode_steps=600,
+)
