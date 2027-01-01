@@ -7,8 +7,8 @@ z is drawn at random at the start and redrawn every switch_steps (3-5 s), so
 the policy also learns to change from one skill into another.
 
 What makes the skills different is not written here but in skills.py: a
-discriminator tries to tell z from the body's state (gravity direction in the
-body frame, body velocities, torso height, joint angles), and the policy is
+discriminator tries to tell z from the torso's state (gravity direction in the
+body frame, velocities, height; see SKILL_FEATURES), and the policy is
 paid log q(z | state) + log n_skills, i.e. for being in a state that shows
 which skill it is doing (DIAYN, Eysenbach et al. 2018). Skills therefore spread
 out into body shapes and motions that are easy to tell apart, such as low and
@@ -28,8 +28,12 @@ import numpy as np
 from custom_env.XiaoTianFoal import XiaoTianFoalEnv
 from custom_env.XiaoTianMorph import OBS_INDEX
 
-# slice of the observation the discriminator sees: gravity, lin/ang velocity, height, joints
-SKILL_FEATURES = (0, OBS_INDEX["q"].stop)
+# slice of the observation the discriminator sees: the torso's gravity direction, linear and
+# angular velocity and height. Not the 20 joint angles: with them it memorises every single
+# trajectory (100% on seen episodes, chance on new ones) and then pays every motion alike.
+# From the torso alone a skill can only be told by how the body is carried and moves
+# (low / high, belly down / on its side, still / travelling / spinning).
+SKILL_FEATURES = (0, OBS_INDEX["body"].stop)
 
 
 class XiaoTianSkillEnv(XiaoTianFoalEnv):
