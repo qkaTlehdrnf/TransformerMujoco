@@ -27,6 +27,11 @@ limp fall, preferring rarely visited cells. A skill that once got the torso to
 12 cm then gets to practise from there instead of from the floor every time. The
 archive only decides where episodes start; it pays nothing and names no target.
 
+w_height_novelty > 0 adds a count-based novelty bonus on the torso height alone:
+w / sqrt(visits of its 1 cm bin). Heights the robot has rarely held pay more, so
+exploration is pushed towards unfamiliar heights, but no height, pose or form is
+preferred once it is familiar.
+
 Actions are the foal env's: joint targets as offsets (+-1.5 rad) around the
 resting posture, which covers nearly the whole joint range.
 """
@@ -45,12 +50,13 @@ SKILL_FEATURES = (0, OBS_INDEX["body"].stop)
 
 class XiaoTianSkillEnv(XiaoTianFoalEnv):
     def __init__(self, n_skills=4, w_move=5.0, move_clip=0.8, switch_steps=(150, 250),
-                 fixed_skill=None, archive_start=0.0, **kwargs):
+                 fixed_skill=None, archive_start=0.0, w_height_novelty=0.0, **kwargs):
         self.n_skills, self._w_move, self._move_clip = int(n_skills), w_move, move_clip
         self._switch, self._fixed = switch_steps, fixed_skill
         self.skill, self._countdown = 0, 0
         self._archive_start = archive_start
         self.archive = {}   # cell -> [qpos, qvel, visits]
+        self._w_hnov, self._hcount = w_height_novelty, {}
         super().__init__(**kwargs)
         from gym.spaces import Box
         dim = self.observation_space.shape[0] + self.n_skills
@@ -110,6 +116,10 @@ class XiaoTianSkillEnv(XiaoTianFoalEnv):
         # body, so its velocity (qvel[:2]) is large whenever the torso only rocks or spins
         speed = float(np.linalg.norm(self.torso_pos[:2] - before)) / self.dt
         r = self._w_move * min(speed, self._move_clip) + (r_foal - info["r_hint"])   # energy + jerk
+        if self._w_hnov > 0:
+            b = int(self.torso_pos[2] / 0.01)
+            self._hcount[b] = self._hcount.get(b, 0) + 1
+            r += self._w_hnov / np.sqrt(self._hcount[b])
         info.update(skill=self.skill, speed=speed)
         if self._archive_start > 0:
             self._record()
