@@ -109,6 +109,9 @@ def main():
     p.add_argument("--buffer-size", type=int, default=300_000,
                    help="replay size; 4 runs x 1M transitions overflow the 15 GB box")
     p.add_argument("--resume", default=None)
+    p.add_argument("--save-buffer-every", type=int, default=0,
+                   help="save the replay buffer to <logdir>/foal/<tag>/buffer every N epochs "
+                        "and reload it on --resume (an empty buffer after a resume costs hours)")
     p.add_argument("--logdir", default="log")
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
@@ -126,15 +129,26 @@ def main():
     buffer = ts.data.VectorReplayBuffer(args.buffer_size, len(train_envs))
     train_c = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
     test_c = ts.data.Collector(policy, test_envs)
-    train_c.collect(n_step=args.start_timesteps, random=not args.resume)
     log_path = os.path.join(args.logdir, "foal", args.tag)   # same layout for skill runs
     os.makedirs(log_path, exist_ok=True)
+    buf_path = os.path.join(log_path, "buffer")
+    if args.resume and args.save_buffer_every and os.path.exists(os.path.join(buf_path, "state.json")):
+        from morph_train import load_buffer
+        print("loaded", load_buffer(buffer, buf_path), "transitions from", buf_path)
+    else:
+        train_c.collect(n_step=args.start_timesteps, random=not args.resume)
+
+    def checkpoint(epoch, env_step, grad_step):
+        save(policy, os.path.join(log_path, "latest.pth"))
+        if args.save_buffer_every and epoch % args.save_buffer_every == 0:
+            from morph_train import save_buffer
+            save_buffer(train_c.buffer, buf_path)
     result = ts.trainer.offpolicy_trainer(
         policy, train_c, test_c, max_epoch=args.epochs, step_per_epoch=args.step_per_epoch,
         step_per_collect=args.train_envs, update_per_step=1.0, episode_per_test=args.test_envs,
         batch_size=256, logger=TensorboardLogger(SummaryWriter(log_path)),
         save_best_fn=lambda pol: save(pol, os.path.join(log_path, "policy.pth")),
-        save_checkpoint_fn=lambda e, s, g: save(policy, os.path.join(log_path, "latest.pth")))
+        save_checkpoint_fn=checkpoint)
     print(result)
 
 
