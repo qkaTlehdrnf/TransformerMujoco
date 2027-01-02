@@ -46,11 +46,16 @@ from custom_env.XiaoTianMorph import OBS_INDEX
 # From the torso alone a skill can only be told by how the body is carried and moves
 # (low / high, belly down / on its side, still / travelling / spinning).
 SKILL_FEATURES = (0, OBS_INDEX["body"].stop)
+# skill_feat="pose": the discriminator sees only gravity in the body frame and torso height,
+# so skills can only be told apart by how the body is held, not by how fast it moves or spins
+POSE_FEATURES = [0, 1, 2, OBS_INDEX["body"].stop - 1]
 
 
 class XiaoTianSkillEnv(XiaoTianFoalEnv):
     def __init__(self, n_skills=4, w_move=5.0, move_clip=0.8, switch_steps=(150, 250),
-                 fixed_skill=None, archive_start=0.0, w_height_novelty=0.0, **kwargs):
+                 fixed_skill=None, archive_start=0.0, w_height_novelty=0.0, skill_feat="body",
+                 **kwargs):
+        self.skill_features = POSE_FEATURES if skill_feat == "pose" else SKILL_FEATURES
         self.n_skills, self._w_move, self._move_clip = int(n_skills), w_move, move_clip
         self._switch, self._fixed = switch_steps, fixed_skill
         self.skill, self._countdown = 0, 0

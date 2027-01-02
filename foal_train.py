@@ -83,7 +83,8 @@ def build(args, env):
     if getattr(args, "skill_weight", 0) > 0 and n_skills:
         from custom_env.XiaoTianSkill import SKILL_FEATURES
         cls = SkillMetraPolicy if getattr(args, "skill_method", "diayn") == "metra" else SkillDiscriminatorPolicy
-        policy = cls(policy, n_skills, SKILL_FEATURES, weight=args.skill_weight)
+        feats = getattr(env.unwrapped, "skill_features", SKILL_FEATURES)
+        policy = cls(policy, n_skills, feats, weight=args.skill_weight)
     return policy
 
 

@@ -35,8 +35,10 @@ class SkillDiscriminatorPolicy(BasePolicy):
                  clip: float = 2.0, device: str = "cpu", **kwargs: Any) -> None:
         super().__init__(action_space=policy.action_space, **kwargs)
         self.policy, self.n_skills = policy, n_skills
-        self.feat = slice(*feat_slice)
-        dim = feat_slice[1] - feat_slice[0]
+        if isinstance(feat_slice, (list, np.ndarray)):   # explicit feature indices
+            self.feat, dim = np.asarray(feat_slice), len(feat_slice)
+        else:                                           # (start, stop)
+            self.feat, dim = slice(*feat_slice), feat_slice[1] - feat_slice[0]
         self.disc = nn.Sequential(nn.Linear(dim, hidden), nn.ReLU(),
                                   nn.Linear(hidden, hidden), nn.ReLU(),
                                   nn.Linear(hidden, n_skills)).to(device)
