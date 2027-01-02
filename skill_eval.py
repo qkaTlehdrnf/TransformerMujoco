@@ -61,6 +61,8 @@ def main():
         n = state["skills"]["disc"]["4.weight"].shape[0] if "skills" in state else 4
         kw = parse_env_kw(args.env_kw)
         kw["n_skills"] = n
+        if "skills" in state and state["skills"]["disc"]["0.weight"].shape[1] == 4:
+            kw["skill_feat"] = "pose"
         env = gym.make("custom_env:XiaoTianSkill-v0", **kw)
         metra = "skills" in state and "log_lam" in state["skills"]
         policy = build(Namespace(hidden=[256, 256], lr=3e-4, skill_weight=args.skill_weight,
