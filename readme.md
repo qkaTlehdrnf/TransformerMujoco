@@ -77,3 +77,19 @@ export ONSHAPE_API=https://cad.onshape.com
 export ONSHAPE_ACCESS_KEY=...
 export ONSHAPE_SECRET_KEY=...
 ```
+
+## Changing form ("transformer" locomotion)
+
+The robot has three forms: `crawl` (legs flat, 7.7 cm tall, fits under low
+ceilings), `walk` (legged) and `roll` (the legs on each side close into a ring,
+the `wheel_robot/` shape, and the robot rolls). A two-level policy learns to move
+in each form, to transform between them, and to choose the form from a terrain
+scan on courses with bumps, steps and tunnels. Design, reward and architecture:
+[docs/morph.md](docs/morph.md).
+
+```bash
+python tools/make_morph_model.py        # only after changing the robot model
+python morph_train.py low --epochs 200  # stage 1: gaits + transformations
+python morph_train.py high --low log/morph/low/policy.pth
+python morph_train.py eval --low log/morph/low/policy.pth --high log/morph/high/policy.pth --gif course.gif
+```

@@ -1,0 +1,433 @@
+<mujoco model="onshape">
+  <compiler angle="radian" autolimits="true" />
+  <size />
+  <asset>
+    <mesh name="part_1" file="part_1.stl" />
+    <mesh name="arm5" file="arm5.stl" />
+    <mesh name="arm4" file="arm4.stl" />
+    <mesh name="arm3" file="arm3.stl" />
+    <mesh name="arm2" file="arm2.stl" />
+    <mesh name="arm1" file="arm1.stl" />
+    <mesh name="part_1_c0" file="collision/part_1_0.stl" />
+    <mesh name="part_1_c1" file="collision/part_1_1.stl" />
+    <mesh name="part_1_c2" file="collision/part_1_2.stl" />
+    <mesh name="part_1_c3" file="collision/part_1_3.stl" />
+    <mesh name="part_1_c4" file="collision/part_1_4.stl" />
+    <mesh name="part_1_c5" file="collision/part_1_5.stl" />
+    <mesh name="part_1_c6" file="collision/part_1_6.stl" />
+    <mesh name="part_1_c7" file="collision/part_1_7.stl" />
+    <mesh name="part_1_c8" file="collision/part_1_8.stl" />
+    <mesh name="part_1_c9" file="collision/part_1_9.stl" />
+    <mesh name="part_1_c10" file="collision/part_1_10.stl" />
+    <mesh name="part_1_c11" file="collision/part_1_11.stl" />
+    <mesh name="arm5_c0" file="collision/arm5_0.stl" />
+    <mesh name="arm5_c1" file="collision/arm5_1.stl" />
+    <mesh name="arm5_c2" file="collision/arm5_2.stl" />
+    <mesh name="arm4_c0" file="collision/arm4_0.stl" />
+    <mesh name="arm4_c1" file="collision/arm4_1.stl" />
+    <mesh name="arm4_c2" file="collision/arm4_2.stl" />
+    <mesh name="arm4_c3" file="collision/arm4_3.stl" />
+    <mesh name="arm4_c4" file="collision/arm4_4.stl" />
+    <mesh name="arm4_c5" file="collision/arm4_5.stl" />
+    <mesh name="arm4_c6" file="collision/arm4_6.stl" />
+    <mesh name="arm4_c7" file="collision/arm4_7.stl" />
+    <mesh name="arm4_c8" file="collision/arm4_8.stl" />
+    <mesh name="arm4_c9" file="collision/arm4_9.stl" />
+    <mesh name="arm4_c10" file="collision/arm4_10.stl" />
+    <mesh name="arm4_c11" file="collision/arm4_11.stl" />
+    <mesh name="arm3_c0" file="collision/arm3_0.stl" />
+    <mesh name="arm3_c1" file="collision/arm3_1.stl" />
+    <mesh name="arm3_c2" file="collision/arm3_2.stl" />
+    <mesh name="arm3_c3" file="collision/arm3_3.stl" />
+    <mesh name="arm3_c4" file="collision/arm3_4.stl" />
+    <mesh name="arm3_c5" file="collision/arm3_5.stl" />
+    <mesh name="arm3_c6" file="collision/arm3_6.stl" />
+    <mesh name="arm3_c7" file="collision/arm3_7.stl" />
+    <mesh name="arm3_c8" file="collision/arm3_8.stl" />
+    <mesh name="arm3_c9" file="collision/arm3_9.stl" />
+    <mesh name="arm3_c10" file="collision/arm3_10.stl" />
+    <mesh name="arm3_c11" file="collision/arm3_11.stl" />
+    <mesh name="arm2_c0" file="collision/arm2_0.stl" />
+    <mesh name="arm2_c1" file="collision/arm2_1.stl" />
+    <mesh name="arm2_c2" file="collision/arm2_2.stl" />
+    <mesh name="arm2_c3" file="collision/arm2_3.stl" />
+    <mesh name="arm2_c4" file="collision/arm2_4.stl" />
+    <mesh name="arm2_c5" file="collision/arm2_5.stl" />
+    <mesh name="arm2_c6" file="collision/arm2_6.stl" />
+    <mesh name="arm2_c7" file="collision/arm2_7.stl" />
+    <mesh name="arm2_c8" file="collision/arm2_8.stl" />
+    <mesh name="arm2_c9" file="collision/arm2_9.stl" />
+    <mesh name="arm2_c10" file="collision/arm2_10.stl" />
+    <mesh name="arm2_c11" file="collision/arm2_11.stl" />
+    <mesh name="arm1_c0" file="collision/arm1_0.stl" />
+    <mesh name="arm1_c1" file="collision/arm1_1.stl" />
+    <mesh name="arm1_c2" file="collision/arm1_2.stl" />
+    <mesh name="arm1_c3" file="collision/arm1_3.stl" />
+    <mesh name="arm1_c4" file="collision/arm1_4.stl" />
+    <mesh name="arm1_c5" file="collision/arm1_5.stl" />
+    <mesh name="arm1_c6" file="collision/arm1_6.stl" />
+    <mesh name="arm1_c7" file="collision/arm1_7.stl" />
+    <mesh name="arm1_c8" file="collision/arm1_8.stl" />
+    <mesh name="arm1_c9" file="collision/arm1_9.stl" />
+    <mesh name="arm1_c10" file="collision/arm1_10.stl" />
+    <mesh name="arm1_c11" file="collision/arm1_11.stl" />
+  </asset>
+  <!-- Converted URDF links are very light (some ~16 g). Without armature/damping, torque
+       control at dt=1ms becomes numerically unstable, so add small values to every joint. -->
+  <default>
+    <default class="visual"><geom contype="0" conaffinity="0" group="0" /></default>
+    <default class="collision"><geom group="3" friction="0.5 0.005 0.0001" rgba="1 0 0 0.3" /></default>
+    <joint armature="0.01" damping="0.1" frictionloss="0.05" />
+  </default>
+  <worldbody>
+    <body name="part_1" pos="0 0 -0.175">
+      <freejoint />
+      <inertial pos="0.0499504 -0.243547 0.490316" quat="0 0.732218 0 0.68107" mass="1.4693" diaginertia="0.00314375 0.00226565 0.00119547" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" rgba="0.231373 0.380392 0.705882 1" mesh="part_1" class="visual" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c0" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c1" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c2" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c3" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c4" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c5" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c6" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c7" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c8" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c9" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c10" class="collision" />
+      <geom pos="0.0486492 -0.243547 0.472363" quat="0.999346 0 0.0361667 0" type="mesh" mesh="part_1_c11" class="collision" />
+      <body name="arm5" pos="0.0113562 -0.205451 0.51116" quat="0.0255749 0.706643 -0.706645 -0.025575">
+        <inertial pos="-0.00577778 0 0.019" quat="0.707107 0 0 0.707107" mass="0.0156937" diaginertia="5.35559e-06 5.06341e-06 1.92694e-06" />
+        <joint name="joint_1" pos="0 0 0" axis="0 0 1" range="-1.5708 0.35" />
+        <geom pos="0.0455 0.0205 0.019" quat="0.707105 0.707108 0 0" type="mesh" rgba="0.647059 0.647059 0.647059 1" mesh="arm5" class="visual" />
+        <geom pos="0.0455 0.0205 0.019" quat="0.707105 0.707108 0 0" type="mesh" mesh="arm5_c0" class="collision" />
+        <geom pos="0.0455 0.0205 0.019" quat="0.707105 0.707108 0 0" type="mesh" mesh="arm5_c1" class="collision" />
+        <geom pos="0.0455 0.0205 0.019" quat="0.707105 0.707108 0 0" type="mesh" mesh="arm5_c2" class="collision" />
+        <body name="arm4" pos="-0.0145 0 0.019" quat="9.38184e-07 -0.707105 -9.38187e-07 -0.707108">
+          <inertial pos="-0.0130017 0 -0.0385551" quat="0.707079 -0.0062266 -0.0062266 0.707079" mass="0.304573" diaginertia="0.000182801 0.000140279 6.25312e-05" />
+          <joint name="joint_14" pos="0 0 0" axis="0 0 1" range="-3.1416 3.1416" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" rgba="0.972549 0.529412 0.00392157 1" mesh="arm4" class="visual" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c0" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c1" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c2" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c3" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c4" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c5" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c6" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c7" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c8" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c9" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c10" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c11" class="collision" />
+          <body name="arm3" pos="0 -0.0165 -0.055" quat="0.697691 -0.697693 -0.115005 -0.115005">
+            <inertial pos="0.0164728 0.0533065 0.0165" quat="0.684885 0.684885 -0.175878 -0.175878" mass="0.253495" diaginertia="0.000453233 0.000429282 0.000133321" />
+            <joint name="joint_13" pos="0 0 0" axis="0 0 1" range="-1.5708 1.5708" />
+            <geom pos="0.115 0 -0.004" type="mesh" rgba="0.231373 0.380392 0.705882 1" mesh="arm3" class="visual" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c0" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c1" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c2" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c3" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c4" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c5" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c6" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c7" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c8" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c9" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c10" class="collision" />
+            <geom pos="0.115 0 -0.004" type="mesh" mesh="arm3_c11" class="collision" />
+            <body name="arm2" pos="0.0516066 0.0959494 0.001" quat="1.32033e-06 0.995124 -0.0986279 -1.30859e-07">
+              <inertial pos="0.0535692 -0.0124398 -0.0155" quat="0.0319414 0.706385 -0.0319414 0.706385" mass="0.582673" diaginertia="0.00114357 0.00112104 0.000135036" />
+              <joint name="joint_12" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" rgba="0.768627 0.886275 0.952941 1" mesh="arm2" class="visual" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c0" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c1" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c2" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c3" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c4" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c5" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c6" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c7" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c8" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c9" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c10" class="collision" />
+              <geom pos="0.0633934 0.0959494 0.005" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm2_c11" class="collision" />
+              <body name="arm1" pos="0.108614 -0.0100944 0.001" quat="1.26743e-06 0.955259 -0.295771 -3.92427e-07">
+                <inertial pos="0.0422881 -0.0309098 0.0165" quat="0.659314 0.659314 0.255547 0.255547" mass="0.226307" diaginertia="0.00045052 0.000421982 0.000104411" />
+                <joint name="joint_11" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" rgba="0.917647 0.917647 0.917647 1" mesh="arm1" class="visual" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c0" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c1" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c2" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c3" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c4" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c5" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c6" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c7" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c8" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c9" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c10" class="collision" />
+                <geom pos="-0.0452202 -0.106044 -0.004" type="mesh" mesh="arm1_c11" class="collision" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="arm5_2" pos="0.0911469 -0.205451 0.505377" quat="0.0286831 0.608749 -0.792538 -0.0220317">
+        <inertial pos="-0.00577778 0 0.019" quat="0.707107 0 0 0.707107" mass="0.0156937" diaginertia="5.35559e-06 5.06341e-06 1.92694e-06" />
+        <joint name="joint_2" pos="0 0 0" axis="0 0 1" range="-0.35 1.5708" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" rgba="0.647059 0.647059 0.647059 1" mesh="arm5" class="visual" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c0" class="collision" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c1" class="collision" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c2" class="collision" />
+        <body name="arm4_2" pos="-0.0145 0 0.019" quat="0.0281563 -0.706546 0.0281614 -0.706546">
+          <inertial pos="-0.0130017 0 -0.0385551" quat="0.707079 -0.0062266 -0.0062266 0.707079" mass="0.304573" diaginertia="0.000182801 0.000140279 6.25312e-05" />
+          <joint name="joint_24" pos="0 0 0" axis="0 0 1" range="-3.1416 3.1416" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" rgba="0.972549 0.529412 0.00392157 1" mesh="arm4" class="visual" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c0" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c1" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c2" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c3" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c4" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c5" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c6" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c7" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c8" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c9" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c10" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c11" class="collision" />
+          <body name="arm3_2" pos="0 0.0165 -0.055" quat="0.692929 0.692932 -0.14088 0.140881">
+            <inertial pos="0.0164728 -0.0533065 0.0165" quat="0.684885 0.684885 0.175878 0.175878" mass="0.253495" diaginertia="0.000453233 0.000429282 0.000133321" />
+            <joint name="joint_23" pos="0 0 0" axis="0 0 1" range="-1.5708 1.5708" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" rgba="0.231373 0.380392 0.705882 1" mesh="arm3" class="visual" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c0" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c1" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c2" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c3" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c4" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c5" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c6" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c7" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c8" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c9" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c10" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm3_c11" class="collision" />
+            <body name="arm2_2" pos="0.0516066 -0.0959494 0.001" quat="1.32027e-06 0.995086 0.0990185 1.31377e-07">
+              <inertial pos="0.0535692 0.0124398 -0.0155" quat="-0.0319414 0.706385 0.0319414 0.706385" mass="0.582673" diaginertia="0.00114357 0.00112104 0.000135036" />
+              <joint name="joint_22" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" rgba="0.768627 0.886275 0.952941 1" mesh="arm2" class="visual" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c0" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c1" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c2" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c3" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c4" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c5" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c6" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c7" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c8" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c9" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c10" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c11" class="collision" />
+              <body name="arm1_2" pos="0.108614 0.0100944 0.001" quat="1.14906e-06 -0.866045 -0.499966 6.63353e-07">
+                <inertial pos="0.0422881 0.0309098 0.0165" quat="0.659314 0.659314 -0.255547 -0.255547" mass="0.226307" diaginertia="0.00045052 0.000421982 0.000104411" />
+                <joint name="joint_21" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" rgba="0.917647 0.917647 0.917647 1" mesh="arm1" class="visual" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c0" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c1" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c2" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c3" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c4" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c5" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c6" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c7" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c8" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c9" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c10" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c11" class="collision" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="arm5_3" pos="0.0113562 -0.281642 0.51116" quat="0.0255749 -0.706643 -0.706645 0.025575">
+        <inertial pos="-0.00577778 0 0.019" quat="0.707107 0 0 0.707107" mass="0.0156937" diaginertia="5.35559e-06 5.06341e-06 1.92694e-06" />
+        <joint name="joint_3" pos="0 0 0" axis="0 0 1" range="-0.35 1.5708" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" rgba="0.647059 0.647059 0.647059 1" mesh="arm5" class="visual" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c0" class="collision" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c1" class="collision" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c2" class="collision" />
+        <body name="arm4_3" pos="-0.0145 0 0.019" quat="0.00771049 -0.707065 0.00771568 -0.707065">
+          <inertial pos="-0.0130017 0 -0.0385551" quat="0.707079 -0.0062266 -0.0062266 0.707079" mass="0.304573" diaginertia="0.000182801 0.000140279 6.25312e-05" />
+          <joint name="joint_34" pos="0 0 0" axis="0 0 1" range="-3.1416 3.1416" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" rgba="0.972549 0.529412 0.00392157 1" mesh="arm4" class="visual" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c0" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c1" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c2" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c3" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c4" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c5" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c6" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c7" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c8" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c9" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c10" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c11" class="collision" />
+          <body name="arm3_3" pos="0 0.0165 -0.055" quat="0.700955 0.700958 -0.0930597 0.0930601">
+            <inertial pos="0.0164728 -0.0533065 0.0165" quat="0.684885 0.684885 0.175878 0.175878" mass="0.253495" diaginertia="0.000453233 0.000429282 0.000133321" />
+            <joint name="joint_33" pos="0 0 0" axis="0 0 1" range="-1.5708 1.5708" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" rgba="0.231373 0.380392 0.705882 1" mesh="arm3" class="visual" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c0" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c1" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c2" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c3" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c4" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c5" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c6" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c7" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c8" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c9" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c10" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c11" class="collision" />
+            <body name="arm2_3" pos="0.0516066 -0.0959494 0.001" quat="1.3069e-06 0.985009 -0.172504 -2.28878e-07">
+              <inertial pos="0.0535692 0.0124398 -0.0155" quat="-0.0319414 0.706385 0.0319414 0.706385" mass="0.582673" diaginertia="0.00114357 0.00112104 0.000135036" />
+              <joint name="joint_32" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" rgba="0.768627 0.886275 0.952941 1" mesh="arm2" class="visual" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c0" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c1" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c2" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c3" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c4" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c5" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c6" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c7" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c8" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c9" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c10" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c11" class="collision" />
+              <body name="arm1_3" pos="0.108614 0.0100944 0.001" quat="1.32678e-06 -0.999988 0.00496011 -6.58107e-09">
+                <inertial pos="0.0422881 0.0309098 0.0165" quat="0.659314 0.659314 -0.255547 -0.255547" mass="0.226307" diaginertia="0.00045052 0.000421982 0.000104411" />
+                <joint name="joint_31" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" rgba="0.917647 0.917647 0.917647 1" mesh="arm1" class="visual" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c0" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c1" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c2" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c3" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c4" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c5" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c6" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c7" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c8" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c9" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c10" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm1_c11" class="collision" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="arm5_4" pos="0.0911469 -0.281642 0.505377" quat="0.0255749 -0.706643 -0.706645 0.025575">
+        <inertial pos="-0.00577778 0 0.019" quat="0.707107 0 0 0.707107" mass="0.0156937" diaginertia="5.35559e-06 5.06341e-06 1.92694e-06" />
+        <joint name="joint_4" pos="0 0 0" axis="0 0 1" range="-1.5708 0.35" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" rgba="0.647059 0.647059 0.647059 1" mesh="arm5" class="visual" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c0" class="collision" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c1" class="collision" />
+        <geom pos="0.0455 -0.0205 0.019" quat="0.707105 -0.707108 0 0" type="mesh" mesh="arm5_c2" class="collision" />
+        <body name="arm4_4" pos="-0.0145 0 0.019" quat="0.0311058 0.706422 0.031111 0.706422">
+          <inertial pos="-0.0130017 0 -0.0385551" quat="0.707079 -0.0062266 -0.0062266 0.707079" mass="0.304573" diaginertia="0.000182801 0.000140279 6.25312e-05" />
+          <joint name="joint_44" pos="0 0 0" axis="0 0 1" range="-3.1416 3.1416" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" rgba="0.972549 0.529412 0.00392157 1" mesh="arm4" class="visual" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c0" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c1" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c2" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c3" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c4" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c5" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c6" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c7" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c8" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c9" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c10" class="collision" />
+          <geom pos="0 -0.0205 0.06" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" mesh="arm4_c11" class="collision" />
+          <body name="arm3_4" pos="0 0.0165 -0.055" quat="0.707066 0.707069 -0.00743738 0.0074374">
+            <inertial pos="0.0164728 -0.0533065 0.0165" quat="0.684885 0.684885 0.175878 0.175878" mass="0.253495" diaginertia="0.000453233 0.000429282 0.000133321" />
+            <joint name="joint_43" pos="0 0 0" axis="0 0 1" range="-1.5708 1.5708" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" rgba="0.231373 0.380392 0.705882 1" mesh="arm3" class="visual" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c0" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c1" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c2" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c3" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c4" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c5" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c6" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c7" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c8" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c9" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c10" class="collision" />
+            <geom pos="0.115 0 0.037" quat="1.32679e-06 -1 0 0" type="mesh" mesh="arm3_c11" class="collision" />
+            <body name="arm2_4" pos="0.0516066 -0.0959494 0.001" quat="1.26661e-06 0.954642 -0.297757 -3.95063e-07">
+              <inertial pos="0.0535692 0.0124398 -0.0155" quat="-0.0319414 0.706385 0.0319414 0.706385" mass="0.582673" diaginertia="0.00114357 0.00112104 0.000135036" />
+              <joint name="joint_42" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" rgba="0.768627 0.886275 0.952941 1" mesh="arm2" class="visual" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c0" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c1" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c2" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c3" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c4" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c5" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c6" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c7" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c8" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c9" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c10" class="collision" />
+              <geom pos="0.0633934 -0.0959494 -0.036" type="mesh" mesh="arm2_c11" class="collision" />
+              <body name="arm1_4" pos="0.108614 0.0100944 0.001" quat="1.18379e-06 -0.892218 0.451605 -5.99187e-07">
+                <inertial pos="0.0422881 0.0309098 0.0165" quat="0.659314 0.659314 -0.255547 -0.255547" mass="0.226307" diaginertia="0.00045052 0.000421982 0.000104411" />
+                <joint name="joint_41" pos="0 0 0" axis="0 0 1" range="-1.2217 1.2217" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" rgba="0.917647 0.917647 0.917647 1" mesh="arm1" class="visual" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c0" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c1" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c2" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c3" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c4" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c5" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c6" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c7" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c8" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c9" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c10" class="collision" />
+                <geom pos="-0.0452202 0.106044 0.037" quat="1.32679e-06 1 0 0" type="mesh" mesh="arm1_c11" class="collision" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="joint_1" gear="1" ctrlrange="-5 5" joint="joint_1" />
+    <motor name="joint_2" gear="1" ctrlrange="-5 5" joint="joint_2" />
+    <motor name="joint_3" gear="1" ctrlrange="-5 5" joint="joint_3" />
+    <motor name="joint_4" gear="1" ctrlrange="-5 5" joint="joint_4" />
+    <motor name="joint_11" gear="1" ctrlrange="-5 5" joint="joint_11" />
+    <motor name="joint_12" gear="1" ctrlrange="-5 5" joint="joint_12" />
+    <motor name="joint_13" gear="1" ctrlrange="-5 5" joint="joint_13" />
+    <motor name="joint_14" gear="1" ctrlrange="-5 5" joint="joint_14" />
+    <motor name="joint_21" gear="1" ctrlrange="-5 5" joint="joint_21" />
+    <motor name="joint_22" gear="1" ctrlrange="-5 5" joint="joint_22" />
+    <motor name="joint_23" gear="1" ctrlrange="-5 5" joint="joint_23" />
+    <motor name="joint_24" gear="1" ctrlrange="-5 5" joint="joint_24" />
+    <motor name="joint_31" gear="1" ctrlrange="-5 5" joint="joint_31" />
+    <motor name="joint_32" gear="1" ctrlrange="-5 5" joint="joint_32" />
+    <motor name="joint_33" gear="1" ctrlrange="-5 5" joint="joint_33" />
+    <motor name="joint_34" gear="1" ctrlrange="-5 5" joint="joint_34" />
+    <motor name="joint_41" gear="1" ctrlrange="-5 5" joint="joint_41" />
+    <motor name="joint_42" gear="1" ctrlrange="-5 5" joint="joint_42" />
+    <motor name="joint_43" gear="1" ctrlrange="-5 5" joint="joint_43" />
+    <motor name="joint_44" gear="1" ctrlrange="-5 5" joint="joint_44" />
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 -0.342962 0.99353 0.0973657 -0.0576936 -0.0094826 -0.222428 -0.0851497 0.537817 1.04806 -0.79028 0.0416272 -0.0603221 -0.386263 -1.04927 1.02911 0.104068 3.28023e-05 -1.57153 -0.676576 1.04983 0.000137853 0.131143 -0.528297 0.409116 1.00587" />
+    <key name="ring" qpos="-0.0499504 0.243547 -0.352155 1 0 0 0 2.47462e-06 -8.92803e-06 -1.25822 -0.22343 -0.622564 -0.260817 -0.0796634 1.1838 0.224208 1.06915 9.15237e-06 3.11977 1.32096 -0.32091 0.0121025 -4.82796e-06 -3.05358 1.5639 -0.578853 -0.915104" />
+    <key name="flat" qpos="-0.0499504 0.243547 -0.435016 1 0 0 0 -0.00724909 -1.48781 -0.369491 1.20798 0.645072 -0.332757 1.30326 0.940325 -0.642838 -0.643592 -0.014009 1.45654 0.370655 1.22121 1.22164 -0.215971 -1.65827 -0.829105 1.22164 0.865274" />
+    <key name="stand" qpos="-0.0499504 0.243547 -0.217279 1 0 0 0 -1.38666 0.4356 0.0239303 0.190567 0.520876 1.25914 -0.0776985 -0.699156 -0.310956 0.31848 -0.115102 0.604006 0.477823 -0.111517 -1.2217 -1.35412 -2.98256 -1.57034 0.887957 -0.616541" />
+  </keyframe>
+</mujoco>
