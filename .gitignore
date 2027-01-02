@@ -16,3 +16,5 @@ log/
 mjkey.txt
 .bashrc
 .env
+# 광장 runtime (세션·nonce) — 커밋 금지
+/.gwangjang/runtime/
