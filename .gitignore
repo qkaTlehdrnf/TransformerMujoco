@@ -1,5 +1,18 @@
-.bashrc
-*.txt
-!*
-bin/
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*-jvsc-*.ipynb
+
+# OS / editor
+.DS_Store
+
+# Training output
 log/
+*.pth
+
+# Installers and local secrets
+*.dmg
+mjkey.txt
+.bashrc
+.env

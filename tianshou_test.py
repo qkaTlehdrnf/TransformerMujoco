@@ -1,268 +1,151 @@
 #!/usr/bin/env python
-# coding: utf-8
+"""Train DDPG or SAC on the XiaoTian MuJoCo environment with Tianshou.
 
-# In[30]:
+Examples:
+    python tianshou_test.py --algo sac
+    python tianshou_test.py --algo ddpg --epochs 50
+    python tianshou_test.py --algo sac --watch log/sac/policy.pth   # replay a saved policy
 
+Tested with gym 0.26.2, tianshou 0.4.11 and mujoco 2.3.x. The local edits to
+tianshou's base.py / ddpg.py described in secret.md are no longer needed:
+those were working around the hand-written actor/critic networks, which are
+replaced here by tianshou's own Actor, ActorProb and Critic.
+"""
+import argparse
+import os
 
-import mujoco
 import gym
-import tianshou as ts
 import numpy as np
 import torch as tc
-import numpy as np
-from torch import nn
-
-from torch.utils.tensorboard import SummaryWriter
+import tianshou as ts
+from tianshou.exploration import GaussianNoise
 from tianshou.utils import TensorboardLogger
+from tianshou.utils.net.common import Net
+from tianshou.utils.net.continuous import Actor, ActorProb, Critic
+from torch.utils.tensorboard import SummaryWriter
+
+ENV_ID = "custom_env:XiaoTian-v0"
 
 
-# In[37]:
+def get_args():
+    p = argparse.ArgumentParser()
+    p.add_argument("--algo", choices=["ddpg", "sac"], default="sac")
+    p.add_argument("--epochs", type=int, default=200)
+    p.add_argument("--step-per-epoch", type=int, default=5000)
+    p.add_argument("--train-envs", type=int, default=10)
+    p.add_argument("--test-envs", type=int, default=10)
+    p.add_argument("--buffer-size", type=int, default=1_000_000)
+    p.add_argument("--hidden", type=int, nargs="*", default=[256, 256])
+    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--batch-size", type=int, default=256)
+    p.add_argument("--start-timesteps", type=int, default=10_000)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--logdir", default="log")
+    p.add_argument("--watch", default=None, help="path of a saved policy to replay")
+    return p.parse_args()
 
 
-if tc.cuda.is_available():
-    # gpu_num = input('Enter GPU number: ')
-    gpu_num = 0
-    if gpu_num == 'all' or gpu_num == '':
-        device = tc.device('cuda')
-    else:
-        device = tc.device(f'cuda:{gpu_num}')
-    print('CUDA is available!')
-    # SET CUDA_LAUNCH_BLOCKING enable
-    # clean cuda memory
-    tc.cuda.empty_cache()
-
-    # clear cuda memory
-    # tc.cuda.reset_max_memory_allocated()
-elif tc.backends.mps.is_available():
-    device = tc.device('mps')
-    print('MPS is available!')
-else:
-    device = tc.device('cpu')
-    print('CPU...')
+def get_device():
+    if tc.cuda.is_available():
+        return "cuda"
+    if getattr(tc.backends, "mps", None) and tc.backends.mps.is_available():
+        return "mps"
+    return "cpu"
 
 
-# In[2]:
+def make_policy(args, env, device):
+    state_shape = env.observation_space.shape
+    action_shape = env.action_space.shape
+    # With action_space given, tianshou rescales the policy output from [-1, 1]
+    # to the env's real torque range, so the networks work in [-1, 1].
+    max_action = 1.0
 
+    def critic():
+        net = Net(state_shape, action_shape, hidden_sizes=args.hidden,
+                  concat=True, device=device)
+        c = Critic(net, device=device).to(device)
+        return c, tc.optim.Adam(c.parameters(), lr=args.lr)
 
-env = gym.make('custom_env:XiaoTian-v0')
-obs = env.reset()
-
-
-# custom_env:XiaoTian-v0
-# custom_env:XiaoTian-v0
-
-# In[43]:
-
-
-train_envs = ts.env.DummyVectorEnv(
-    [lambda: gym.make('custom_env:XiaoTian-v0') for _ in range(100)])
-test_envs = ts.env.DummyVectorEnv(
-    [lambda: gym.make('custom_env:XiaoTian-v0') for _ in range(100)])
-
-
-# In[21]:
-
-
-state_shape = env.observation_space.shape or env.observation_space.n
-action_shape = env.action_space.shape or env.action_space.n
-
-class BasePolicyNet(nn.Module):
-    def __init__(self, state_shape, action_shape):
-        super().__init__()
-        self.model = nn.Sequential(
-            nn.Linear(np.prod(state_shape), 128), nn.ReLU(inplace=True),
-            nn.Linear(128, 128), nn.ReLU(inplace=True),
-            nn.Linear(128, 128), nn.ReLU(inplace=True),
-            nn.Linear(128, np.prod(action_shape)),
+    if args.algo == "ddpg":
+        net_a = Net(state_shape, hidden_sizes=args.hidden, device=device)
+        actor = Actor(net_a, action_shape, max_action=max_action, device=device).to(device)
+        actor_optim = tc.optim.Adam(actor.parameters(), lr=args.lr)
+        critic1, critic1_optim = critic()
+        return ts.policy.DDPGPolicy(
+            actor, actor_optim, critic1, critic1_optim,
+            tau=0.005, gamma=0.99,
+            exploration_noise=GaussianNoise(sigma=0.1),
+            estimation_step=1, action_space=env.action_space,
         )
 
-    def forward(self, obs, state=None, info={}):
-        if not isinstance(obs, tc.Tensor):
-            obs = tc.tensor(obs, dtype=tc.float)
-        batch = obs.shape[0]
-        logits = self.model(obs.view(batch, -1))
-        return logits, state
-
-class saQsaNet(nn.Module):
-    def __init__(self, state_shape, action_shape):
-        super().__init__()
-        self.model = nn.Sequential(
-            nn.Linear(np.prod(state_shape) + np.prod(action_shape), 128),
-            nn.ReLU(inplace=True),
-            nn.Linear(128, 128), nn.ReLU(inplace=True),
-            nn.Linear(128, 128), nn.ReLU(inplace=True),
-            nn.Linear(128, 1),
-        )
-
-    def forward(self, obs, act, state=None, info={}):#obs is observation, state is hidden state
-        if not isinstance(obs, tc.Tensor):
-            obs = tc.tensor(obs, dtype=tc.float)
-        if not isinstance(act, tc.Tensor):
-            act = tc.tensor(act, dtype=tc.float)
-        batch = obs.shape[0]
-        x = tc.cat([obs.view(batch, -1), act.view(batch, -1)], dim=1)
-        q_value = self.model(x)
-        return q_value
+    # SAC needs a stochastic actor that outputs (mu, sigma).
+    net_a = Net(state_shape, hidden_sizes=args.hidden, device=device)
+    actor = ActorProb(net_a, action_shape, max_action=max_action, device=device,
+                      unbounded=True, conditioned_sigma=True).to(device)
+    actor_optim = tc.optim.Adam(actor.parameters(), lr=args.lr)
+    critic1, critic1_optim = critic()
+    critic2, critic2_optim = critic()
+    # Automatic entropy tuning.
+    target_entropy = -np.prod(action_shape)
+    log_alpha = tc.zeros(1, requires_grad=True, device=device)
+    alpha_optim = tc.optim.Adam([log_alpha], lr=args.lr)
+    return ts.policy.SACPolicy(
+        actor, actor_optim, critic1, critic1_optim, critic2, critic2_optim,
+        tau=0.005, gamma=0.99, alpha=(target_entropy, log_alpha, alpha_optim),
+        estimation_step=1, action_space=env.action_space,
+    )
 
 
-# DDPG parameters
-# Parameters
-# actor (torch.nn.Module) – the actor network following the rules in BasePolicy. (s -> logits)
-# 
-# actor_optim (torch.optim.Optimizer) – the optimizer for actor network.
-# 
-# critic (torch.nn.Module) – the critic network. (s, a -> Q(s, a))
-# 
-# critic_optim (torch.optim.Optimizer) – the optimizer for critic network.
-# 
-# tau (float) – param for soft update of the target network. Default to 0.005.
-# 
-# gamma (float) – discount factor, in [0, 1]. Default to 0.99.
-# 
-# exploration_noise (BaseNoise) – the exploration noise, add to the action. Default to GaussianNoise(sigma=0.1).
-# 
-# reward_normalization (bool) – normalize the reward to Normal(0, 1), Default to False.
-# 
-# estimation_step (int) – the number of steps to look ahead. Default to 1.
-# 
-# action_scaling (bool) – whether to map actions from range [-1, 1] to range [action_spaces.low, action_spaces.high]. Default to True.
-# 
-# action_bound_method (str) – method to bound action to range [-1, 1], can be either “clip” (for simply clipping the action) or empty string for no bounding. Default to “clip”.
-# 
-# action_space (Optional[gym.Space]) – env’s action space, mandatory if you want to use option “action_scaling” or “action_bound_method”. Default to None.
-# 
-# lr_scheduler – a learning rate scheduler that adjusts the learning rate in optimizer in each policy.update(). Default to None (no lr_scheduler).
+def main():
+    args = get_args()
+    device = get_device()
+    print("device:", device)
 
-# In[55]:
+    env = gym.make(ENV_ID)
+    print("obs", env.observation_space.shape, "act", env.action_space.shape,
+          "act range", env.action_space.low[0], env.action_space.high[0])
 
+    np.random.seed(args.seed)
+    tc.manual_seed(args.seed)
+    policy = make_policy(args, env, device)
 
-DDPGaNet = BasePolicyNet(state_shape, action_shape)
-DDPGcNet = saQsaNet(state_shape, action_shape)
-DDPGAoptim = tc.optim.Adam(DDPGaNet.parameters(), lr=1e-3)
-DDPGCoptim = tc.optim.Adam(DDPGcNet.parameters(), lr=1e-3)
+    if args.watch:
+        policy.load_state_dict(tc.load(args.watch, map_location=device))
+        policy.eval()
+        watch_env = ts.env.DummyVectorEnv([lambda: gym.make(ENV_ID, render_mode="human")])
+        result = ts.data.Collector(policy, watch_env).collect(n_episode=1)
+        print("reward", result["rew"], "length", result["len"])
+        return
 
+    train_envs = ts.env.DummyVectorEnv([lambda: gym.make(ENV_ID) for _ in range(args.train_envs)])
+    test_envs = ts.env.DummyVectorEnv([lambda: gym.make(ENV_ID) for _ in range(args.test_envs)])
+    train_envs.seed(args.seed)
+    test_envs.seed(args.seed + 1)
 
-# SAVPolicy
-# Parameters
-# actor (torch.nn.Module) – the actor network following the rules in BasePolicy. (s -> logits)
-# 
-# actor_optim (torch.optim.Optimizer) – the optimizer for actor network.
-# 
-# critic1 (torch.nn.Module) – the first critic network. (s, a -> Q(s, a))
-# 
-# critic1_optim (torch.optim.Optimizer) – the optimizer for the first critic network.
-# 
-# critic2 (torch.nn.Module) – the second critic network. (s, a -> Q(s, a))
-# 
-# critic2_optim (torch.optim.Optimizer) – the optimizer for the second critic network.
-# 
-# tau (float) – param for soft update of the target network. Default to 0.005.
-# 
-# gamma (float) – discount factor, in [0, 1]. Default to 0.99.
-# 
-# torch.Tensor, torch.optim.Optimizer) or float alpha ((float,) – entropy regularization coefficient. Default to 0.2. If a tuple (target_entropy, log_alpha, alpha_optim) is provided, then alpha is automatically tuned.
-# 
-# reward_normalization (bool) – normalize the reward to Normal(0, 1). Default to False.
-# 
-# exploration_noise (BaseNoise) – add a noise to action for exploration. Default to None. This is useful when solving hard-exploration problem.
-# 
-# deterministic_eval (bool) – whether to use deterministic action (mean of Gaussian policy) instead of stochastic action sampled by the policy. Default to True.
-# 
-# action_scaling (bool) – whether to map actions from range [-1, 1] to range [action_spaces.low, action_spaces.high]. Default to True.
-# 
-# action_bound_method (str) – method to bound action to range [-1, 1], can be either “clip” (for simply clipping the action) or empty string for no bounding. Default to “clip”.
-# 
-# action_space (Optional[gym.Space]) – env’s action space, mandatory if you want to use option “action_scaling” or “action_bound_method”. Default to None.
-# 
-# lr_scheduler – a learning rate scheduler that adjusts the learning rate in optimizer in each policy.update(). Default to None (no lr_scheduler).
+    buffer = ts.data.VectorReplayBuffer(args.buffer_size, len(train_envs))
+    train_collector = ts.data.Collector(policy, train_envs, buffer, exploration_noise=True)
+    test_collector = ts.data.Collector(policy, test_envs)
+    # Fill the buffer with random actions first.
+    train_collector.collect(n_step=args.start_timesteps, random=True)
 
-# In[39]:
+    log_path = os.path.join(args.logdir, args.algo)
+    os.makedirs(log_path, exist_ok=True)
+    logger = TensorboardLogger(SummaryWriter(log_path))
+
+    def save_best_fn(pol):
+        tc.save(pol.state_dict(), os.path.join(log_path, "policy.pth"))
+
+    result = ts.trainer.offpolicy_trainer(
+        policy, train_collector, test_collector,
+        max_epoch=args.epochs, step_per_epoch=args.step_per_epoch,
+        step_per_collect=args.train_envs, update_per_step=1,
+        episode_per_test=args.test_envs, batch_size=args.batch_size,
+        stop_fn=lambda mean_rewards: mean_rewards >= env.spec.reward_threshold,
+        save_best_fn=save_best_fn, logger=logger,
+    )
+    print(result)
+    print("best policy saved to", os.path.join(log_path, "policy.pth"))
 
 
-SACaNet = BasePolicyNet(state_shape, action_shape)
-SACc1Net = saQsaNet(state_shape, action_shape)
-SACc2Net = saQsaNet(state_shape, action_shape)
-SACaOptim = tc.optim.Adam(SACaNet.parameters(), lr=1e-3)
-SACc1Optim = tc.optim.Adam(SACc1Net.parameters(), lr=1e-3)
-SACc2Optim = tc.optim.Adam(SACc2Net.parameters(), lr=1e-3)
-
-
-# In[40]:
-
-
-DDPGpolicy = ts.policy.DDPGPolicy(actor=DDPGaNet, actor_optim=DDPGAoptim, critic=DDPGcNet, critic_optim=DDPGCoptim, estimation_step=3)
-SACppolicy = ts.policy.SACPolicy(actor=SACaNet, actor_optim=SACaOptim, critic1=SACc1Net, critic1_optim=SACc1Optim, critic2=SACc2Net, critic2_optim=SACc2Optim, estimation_step=3)
-
-
-# In[46]:
-
-
-DDPGtrain_collector = ts.data.Collector(
-    DDPGpolicy, train_envs, ts.data.VectorReplayBuffer(20000, 100), exploration_noise=True)
-DDPGtest_collector = ts.data.Collector(DDPGpolicy, test_envs, exploration_noise=True)
-SACtrain_collector = ts.data.Collector(
-    SACppolicy, train_envs, ts.data.VectorReplayBuffer(20000, 100), exploration_noise=True)
-SACtest_collector = ts.data.Collector(SACppolicy, test_envs, exploration_noise=True)
-
-
-# In[48]:
-
-
-writer = SummaryWriter('log/DDPGdqn')
-logger = TensorboardLogger(writer)
-
-
-# In[41]:
-
-
-result = ts.trainer.offpolicy_trainer(
-    DDPGpolicy, DDPGtrain_collector, DDPGtest_collector,
-    max_epoch=200, step_per_epoch=10000, step_per_collect=10,
-    update_per_step=0.1, episode_per_test=15, batch_size=64,
-    stop_fn=lambda mean_rewards: mean_rewards >= env.spec.reward_threshold,
-    logger = logger)
-print(f'Finished training! Use {result["duration"]}')
-writer = SummaryWriter('log/DDPGdqn')
-logger = TensorboardLogger(writer)
-tc.save(DDPGpolicy.state_dict(), 'tianshou_results/log/DDPGdqn.pth')
-tc.load(DDPGpolicy.state_dict(), 'tianshou_results/log/DDPGdqn.pth')
-
-
-# In[ ]:
-
-
-
-
-
-# In[50]:
-
-
-result = ts.trainer.offpolicy_trainer(
-    SACppolicy, SACtrain_collector, SACtest_collector,
-    max_epoch=20, step_per_epoch=1000, step_per_collect=10,
-    update_per_step=0.1, episode_per_test=15, batch_size=64,
-    stop_fn=lambda mean_rewards: mean_rewards >= env.spec.reward_threshold,
-    logger=logger)
-print(f'Finished training! Use {result["duration"]}')
-
-
-# In[ ]:
-
-
-policy.eval()
-# policy.set_eps(0.05)
-collector = ts.data.Collector(policy, env, exploration_noise=True)
-collector.collect(n_episode=1, render=1 / 35)
-
-
-# In[ ]:
-
-
-action = policy(Batch(obs=np.array([obs]))).act[0]
-
-
-# In[ ]:
-
-
-
-
+if __name__ == "__main__":
+    main()
